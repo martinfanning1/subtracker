@@ -72,6 +72,8 @@ if (!client) {
 
   function setView(view) {
     state.view = view;
+    byId("app-screen").classList.toggle("match-open", view === "game");
+    window.scrollTo(0, 0);
     byId("games-view").hidden = view !== "games";
     byId("squad-view").hidden = view !== "squad";
     byId("help-view").hidden = view !== "help";
@@ -302,6 +304,14 @@ if (!client) {
     byId("game-clock-action").innerHTML = game.status === "setup"
       ? `Start game <span>→</span>`
       : running ? `Pause clock <span>Ⅱ</span>` : halftime ? `Start ${ordinal(game.current_half + 1)} half <span>→</span>` : `Resume clock <span>→</span>`;
+    byId("mobile-clock-state").textContent = game.status === "setup"
+      ? "▶ Start"
+      : game.status === "ended" ? "Full time" : running ? "Ⅱ Pause" : halftime ? `▶ ${ordinal(game.current_half + 1)} half` : "▶ Resume";
+    byId("mobile-clock-time").textContent = formatClock(remaining);
+    byId("mobile-clock").disabled = game.status === "ended" || (game.status === "setup" && !canKickOff());
+    byId("mobile-clock").hidden = game.status === "ended";
+    byId("mobile-takeoff").disabled = game.status !== "live" || !state.matchPlayers.some((entry) => entry.player_id === state.selectedPlayerId && entry.status === "on");
+    byId("mobile-takeoff").hidden = game.status !== "live";
     if (document.activeElement !== byId("formation-select")) {
       const presetFormations = [...byId("formation-select").options].map((option) => option.value).filter(Boolean);
       if (presetFormations.includes(game.formation)) {
@@ -323,7 +333,11 @@ if (!client) {
     byId("pitch-player-count").textContent = state.matchPlayers.filter((entry) => entry.status === "on" || (game.status === "setup" && entry.is_starter)).length;
     byId("selection-hint").textContent = game.status === "setup"
       ? "Your starters are shown on the pitch. Choose players to manage the match squad."
-      : "Choose a player below, then select a position on the pitch.";
+      : state.selectedSlotKey
+        ? "Position selected. Tap a bench player below to send them on."
+        : state.selectedPlayerId
+          ? "Player selected. Tap a position to move or swap them."
+          : "Tap a pitch position, then tap a bench player to make a sub.";
     byId("takeoff-hint").textContent = state.selectedPlayerId && state.matchPlayers.some((entry) => entry.player_id === state.selectedPlayerId && entry.status === "on")
       ? "Selected player is on the pitch. Use Take off or move them to a new position."
       : "Select a player on the pitch to take them off.";
@@ -1042,12 +1056,28 @@ if (!client) {
   byId("add-roster-form").addEventListener("submit", (event) => { event.preventDefault(); action(() => handleRosterAdd(event)); });
   byId("manage-players-open").addEventListener("click", () => action(openPlayersDialog));
   byId("players-inline-open").addEventListener("click", () => action(openPlayersDialog));
+  byId("mobile-back").addEventListener("click", () => setView("games"));
+  byId("mobile-players").addEventListener("click", () => action(openPlayersDialog));
+  byId("mobile-takeoff").addEventListener("click", () => action(() => takePlayerOff(state.selectedPlayerId)));
   byId("manage-players-form").addEventListener("submit", (event) => { event.preventDefault(); action(() => saveGamePlayers(event)); });
   byId("game-clock-action").addEventListener("click", () => {
     unlockAudio();
     action(async () => {
       const starting = state.game.status === "setup";
       if (starting) {
+        await updateMatchLength();
+        if (state.game.status !== "setup") {
+          toast("Another coach has already started this game.");
+          return;
+        }
+      }
+      await toggleClock();
+    });
+  });
+  byId("mobile-clock").addEventListener("click", () => {
+    unlockAudio();
+    action(async () => {
+      if (state.game.status === "setup") {
         await updateMatchLength();
         if (state.game.status !== "setup") {
           toast("Another coach has already started this game.");
