@@ -1,0 +1,1044 @@
+const config = window.TOUCHLINE_SUPABASE ?? {};
+const configured = Boolean(config.url && config.anonKey && window.supabase?.createClient);
+let client = null;
+
+if (configured) {
+  try {
+    client = window.supabase.createClient(config.url, config.anonKey);
+  } catch (error) {
+    console.error("Could not initialize Supabase. Check the project URL and public key.", error);
+    document.querySelector("#setup-screen .setup-card p").textContent = "Supabase could not be initialized. Check the project URL and public anon key in supabase-config.js.";
+  }
+}
+
+if (!client) {
+  document.querySelector("#setup-screen").hidden = false;
+} else {
+  const state = {
+    session: null,
+    club: null,
+    games: [],
+    roster: [],
+    game: null,
+    matchPlayers: [],
+    events: [],
+    view: "games",
+    selectedPlayerId: "",
+    selectedSlotKey: "",
+    draggedPlayerId: "",
+    gameChannel: null,
+    clubChannel: null,
+    gameReloadTimer: 0,
+    toastTimer: 0,
+    completedBoundary: "",
+    audioContext: null,
+  };
+
+  const byId = (id) => document.getElementById(id);
+  const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  })[character]);
+
+  function showScreen(id) {
+    document.querySelectorAll(".screen").forEach((screen) => { screen.hidden = screen.id !== id; });
+    byId("app-screen").hidden = id !== "app-screen";
+  }
+
+  showScreen("auth-screen");
+
+  function toast(message, isError = false) {
+    const element = byId("toast");
+    element.textContent = message;
+    element.classList.toggle("error", isError);
+    element.classList.add("visible");
+    clearTimeout(state.toastTimer);
+    state.toastTimer = window.setTimeout(() => element.classList.remove("visible"), 3600);
+  }
+
+  async function action(callback) {
+    try {
+      await callback();
+    } catch (error) {
+      console.error(error);
+      toast(error.message || "That change could not be saved. Please try again.", true);
+    }
+  }
+
+  async function query(promise) {
+    const { data, error } = await promise;
+    if (error) throw error;
+    return data;
+  }
+
+  function setView(view) {
+    state.view = view;
+    byId("games-view").hidden = view !== "games";
+    byId("squad-view").hidden = view !== "squad";
+    byId("help-view").hidden = view !== "help";
+    byId("game-view").hidden = view !== "game";
+    document.querySelectorAll(".nav-item").forEach((button) => {
+      button.classList.toggle("active", button.dataset.view === (view === "game" ? "games" : view));
+    });
+    byId("breadcrumb-view").textContent = view === "squad" ? "Club squad" : view === "game" ? "Match day" : view === "help" ? "How to use" : "Games";
+    if (view === "games") loadGames().catch(showError);
+    if (view === "squad") loadRoster().catch(showError);
+    if (view === "game" && state.game) renderGame();
+  }
+
+  function showError(error) {
+    console.error(error);
+    toast(error.message || "Something went wrong. Please try again.", true);
+  }
+
+  function displayClub(club) {
+    state.club = club;
+    byId("team-name").textContent = club.name;
+    byId("team-initial").textContent = club.name.trim().charAt(0).toUpperCase() || "T";
+    byId("breadcrumb-team").textContent = club.name;
+    byId("club-code").textContent = club.join_code;
+    const email = state.session.user.email || "Coach";
+    byId("profile-email").textContent = email;
+    byId("profile-avatar").textContent = email.charAt(0).toUpperCase();
+    showScreen("app-screen");
+    setView("games");
+    subscribeToClub();
+  }
+
+  async function loadWorkspace() {
+    if (!state.session) {
+      state.club = null;
+      state.game = null;
+      showScreen("auth-screen");
+      return;
+    }
+    const membership = await query(
+      client.from("club_members")
+        .select("club_id, clubs(id,name,join_code)")
+        .eq("user_id", state.session.user.id)
+        .maybeSingle(),
+    );
+    if (!membership?.clubs) {
+      showScreen("onboarding-screen");
+      return;
+    }
+    displayClub(membership.clubs);
+  }
+
+  function subscribeToClub() {
+    if (state.clubChannel) client.removeChannel(state.clubChannel);
+    state.clubChannel = client.channel(`club-${state.club.id}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "games", filter: `club_id=eq.${state.club.id}` }, () => {
+        loadGames().catch(showError);
+        if (state.game) scheduleGameReload();
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "players", filter: `club_id=eq.${state.club.id}` }, () => {
+        loadRoster().catch(showError);
+      })
+      .subscribe((status) => {
+        byId("sync-status").classList.toggle("sync-offline", status !== "SUBSCRIBED");
+        byId("sync-status").lastChild.textContent = status === "SUBSCRIBED" ? " Live sync on" : " Reconnecting…";
+      });
+  }
+
+  async function loadGames() {
+    if (!state.club) return;
+    state.games = await query(
+      client.from("games").select("*").eq("club_id", state.club.id).order("created_at", { ascending: false }),
+    );
+    renderGames();
+  }
+
+  function gameStatusLabel(game) {
+    if (game.status === "live") return "Live";
+    if (game.status === "ended") return "Ended";
+    return "Not live";
+  }
+
+  function renderGames() {
+    const search = byId("game-search").value.trim().toLowerCase();
+    const games = state.games.filter((game) => game.name.toLowerCase().includes(search));
+    byId("game-count").textContent = state.games.length;
+    byId("game-list").innerHTML = games.length ? games.map((game) => `
+      <article class="game-card" data-game-id="${esc(game.id)}">
+        <div class="game-card-mark"><span>⚽</span></div>
+        <div class="game-card-main"><div class="game-card-title">${esc(game.name)}</div><div class="game-card-meta">${esc(game.half_minutes)} min halves <span>·</span> ${esc(game.halves)} ${game.halves === 1 ? "half" : "halves"} <span>·</span> ${new Date(game.created_at).toLocaleDateString()}</div></div>
+        <span class="game-status game-status-${esc(game.status)}"><span></span>${gameStatusLabel(game)}</span>
+        <button class="button button-secondary open-game" type="button" data-open-game="${esc(game.id)}">Open game <span>→</span></button>
+      </article>`).join("") : `
+      <div class="empty-state"><span class="empty-ball">⚽</span><h3>${search ? "No games match that search" : "Your first game starts here"}</h3><p>${search ? "Try another name." : "Create a game, choose your players, and keep every coach up to date."}</p>${search ? "" : '<button class="button button-primary" type="button" data-create-game>+ Create a game</button>'}</div>`;
+  }
+
+  async function openGame(gameId) {
+    if (state.gameChannel) client.removeChannel(state.gameChannel);
+    state.gameChannel = null;
+    state.game = null;
+    state.matchPlayers = [];
+    state.events = [];
+    state.selectedPlayerId = "";
+    state.selectedSlotKey = "";
+    await loadGame(gameId);
+    state.gameChannel = client.channel(`game-${gameId}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "games", filter: `id=eq.${gameId}` }, () => scheduleGameReload())
+      .on("postgres_changes", { event: "*", schema: "public", table: "game_players", filter: `game_id=eq.${gameId}` }, () => scheduleGameReload())
+      .on("postgres_changes", { event: "*", schema: "public", table: "game_events", filter: `game_id=eq.${gameId}` }, () => scheduleGameReload())
+      .subscribe();
+    setView("game");
+  }
+
+  function scheduleGameReload() {
+    clearTimeout(state.gameReloadTimer);
+    state.gameReloadTimer = window.setTimeout(() => {
+      if (state.game) loadGame(state.game.id).catch(showError);
+    }, 140);
+  }
+
+  async function loadGame(gameId) {
+    const game = await query(client.from("games").select("*").eq("id", gameId).single());
+    const [players, events] = await Promise.all([
+      query(client.from("game_players").select("*, player:players(id,name,jersey_number,archived_at)").eq("game_id", gameId).order("created_at")),
+      query(client.from("game_events").select("*").eq("game_id", gameId).order("created_at", { ascending: false }).limit(12)),
+    ]);
+    if (state.game && state.game.id !== gameId) return;
+    state.game = game;
+    state.matchPlayers = players;
+    state.events = events;
+    renderGame();
+  }
+
+  function currentElapsed(game = state.game) {
+    if (!game) return 0;
+    const runningSeconds = game.clock_started_at
+      ? Math.max(0, Math.floor((Date.now() - new Date(game.clock_started_at).getTime()) / 1000))
+      : 0;
+    return Math.min(game.half_minutes * game.halves * 60, game.elapsed_seconds + runningSeconds);
+  }
+
+  function halfSeconds(game = state.game) {
+    return game.half_minutes * 60;
+  }
+
+  function formatClock(seconds) {
+    const safeSeconds = Math.max(0, Math.floor(seconds));
+    return `${Math.floor(safeSeconds / 60)}:${String(safeSeconds % 60).padStart(2, "0")}`;
+  }
+
+  function formatStat(seconds) {
+    const minutes = Math.floor(Math.max(0, seconds) / 60);
+    return `${minutes}m`;
+  }
+
+  function gameSlots(formation = state.game?.formation || "4-3-3") {
+    const rows = formation.split("-").map(Number);
+    if (![3, 4].includes(rows.length) || rows.some((count) => !Number.isInteger(count) || count < 1 || count > 10)) return [];
+    const slots = [];
+    const bands = rows.length === 4
+      ? [
+        { count: rows[3], row: "forwards", prefix: "f", position: "FW" },
+        { count: rows[2], row: "attacking", prefix: "a", position: "AM" },
+        { count: rows[1], row: "midfield", prefix: "m", position: "MF" },
+        { count: rows[0], row: "defence", prefix: "d", position: "DF" },
+      ]
+      : [
+        { count: rows[2], row: "forwards", prefix: "f", position: "FW" },
+        { count: rows[1], row: "midfield", prefix: "m", position: "MF" },
+        { count: rows[0], row: "defence", prefix: "d", position: "DF" },
+      ];
+    bands.forEach((band) => {
+      for (let index = 1; index <= band.count; index += 1) {
+        slots.push({ key: `${band.prefix}${index}`, row: band.row, position: band.position });
+      }
+    });
+    slots.push({ key: "gk", row: "goalkeeper", position: "GK" });
+    return slots;
+  }
+
+  function elapsedByPosition(entry, elapsed) {
+    const totals = { ...(entry.position_seconds || {}) };
+    if (entry.status === "on" && entry.position && entry.segment_since !== null) {
+      totals[entry.position] = (totals[entry.position] || 0) + Math.max(0, elapsed - entry.segment_since);
+    }
+    return totals;
+  }
+
+  function playedSeconds(entry, elapsed) {
+    return entry.played_seconds + (entry.status === "on" && entry.segment_since !== null ? Math.max(0, elapsed - entry.segment_since) : 0);
+  }
+
+  function benchSeconds(entry, elapsed) {
+    return entry.bench_seconds + (entry.status === "bench" && entry.bench_since !== null ? Math.max(0, elapsed - entry.bench_since) : 0);
+  }
+
+  function renderGame() {
+    const game = state.game;
+    if (!game) return;
+    const elapsed = currentElapsed(game);
+    const periodLength = halfSeconds(game);
+    const halfEnd = Math.min(periodLength * game.current_half, periodLength * game.halves);
+    const remaining = Math.max(0, halfEnd - elapsed);
+    const halftime = game.status === "live" && !game.clock_started_at && elapsed >= periodLength * game.current_half && game.current_half < game.halves;
+    const running = game.status === "live" && Boolean(game.clock_started_at);
+
+    byId("match-card").classList.toggle("halftime", halftime);
+    byId("game-title").textContent = game.name;
+    byId("game-subtitle").textContent = `${game.half_minutes} minute halves · ${game.halves} ${game.halves === 1 ? "half" : "halves"} · ${state.club.name}`;
+    byId("game-eyebrow").textContent = game.status === "ended" ? "FINAL WHISTLE" : game.status === "live" ? "MATCH IN PROGRESS" : "MATCH SETUP";
+    byId("game-status-pill").textContent = game.status === "live" ? "LIVE" : game.status === "ended" ? "ENDED" : "NOT LIVE";
+    byId("game-status-pill").className = `game-status-pill status-${game.status}`;
+    byId("half-label").textContent = game.status === "ended"
+      ? "Full time"
+      : game.status === "setup"
+        ? `${state.matchPlayers.filter((entry) => entry.is_starter).length} of ${gameSlots(game.formation).length} starters selected`
+        : halftime ? "Half-time — make your changes" : `Half ${game.current_half} of ${game.halves}`;
+    byId("clock-kicker").textContent = remaining === 0 && game.status === "ended" ? "FULL TIME" : "TIME LEFT THIS HALF";
+    byId("clock-countdown").textContent = formatClock(remaining);
+    byId("played-time").textContent = formatClock(elapsed);
+    byId("match-time-left").textContent = formatClock(Math.max(0, game.half_minutes * game.halves * 60 - elapsed));
+    if (document.activeElement !== byId("half-minutes")) byId("half-minutes").value = game.half_minutes;
+    if (document.activeElement !== byId("half-count")) byId("half-count").value = game.halves;
+    byId("half-config").hidden = game.status !== "setup";
+    byId("end-game").hidden = game.status !== "live";
+    byId("game-clock-action").hidden = game.status === "ended";
+    byId("game-clock-action").disabled = game.status === "setup" && !canKickOff();
+    byId("game-clock-action").innerHTML = game.status === "setup"
+      ? `Start game <span>→</span>`
+      : running ? `Pause clock <span>Ⅱ</span>` : halftime ? `Start ${ordinal(game.current_half + 1)} half <span>→</span>` : `Resume clock <span>→</span>`;
+    if (document.activeElement !== byId("formation-select")) {
+      const presetFormations = [...byId("formation-select").options].map((option) => option.value).filter(Boolean);
+      if (presetFormations.includes(game.formation)) {
+        byId("formation-select").value = game.formation;
+        if (document.activeElement !== byId("custom-formation")) byId("custom-formation").value = "";
+      } else {
+        byId("formation-select").value = "";
+        if (document.activeElement !== byId("custom-formation")) byId("custom-formation").value = game.formation;
+      }
+    }
+    byId("formation-label").textContent = game.formation.replaceAll("-", " — ");
+    byId("formation-select").disabled = game.status === "ended";
+    byId("custom-formation").disabled = game.status === "ended";
+    byId("apply-formation").disabled = game.status === "ended";
+    byId("manage-players-open").disabled = game.status === "ended";
+    byId("players-inline-open").disabled = game.status === "ended";
+    byId("game-roster-count").textContent = state.matchPlayers.length;
+    byId("match-player-count").textContent = state.matchPlayers.length;
+    byId("pitch-player-count").textContent = state.matchPlayers.filter((entry) => entry.status === "on" || (game.status === "setup" && entry.is_starter)).length;
+    byId("selection-hint").textContent = game.status === "setup"
+      ? "Your starters are shown on the pitch. Choose players to manage the match squad."
+      : "Choose a player below, then select a position on the pitch.";
+    byId("takeoff-hint").textContent = state.selectedPlayerId && state.matchPlayers.some((entry) => entry.player_id === state.selectedPlayerId && entry.status === "on")
+      ? "Selected player is on the pitch. Use Take off or move them to a new position."
+      : "Select a player on the pitch to take them off.";
+    renderPitch();
+    renderMatchBench(elapsed);
+    renderStats(elapsed);
+    renderEvents();
+    if (running) checkHalfBoundary(elapsed);
+  }
+
+  function ordinal(value) {
+    return ({ 1: "1st", 2: "2nd", 3: "3rd", 4: "4th" })[value] || `${value}th`;
+  }
+
+  function canKickOff() {
+    const starters = state.matchPlayers.filter((entry) => entry.is_starter);
+    return starters.length === gameSlots(state.game.formation).length;
+  }
+
+  function renderPitch() {
+    const game = state.game;
+    const setup = game.status === "setup";
+    const slots = gameSlots(game.formation);
+    const rows = {
+      forwards: byId("row-forwards"),
+      attacking: byId("row-attacking"),
+      midfield: byId("row-midfield"),
+      defence: byId("row-defence"),
+      goalkeeper: byId("row-goalkeeper"),
+    };
+    Object.values(rows).forEach((row) => { row.innerHTML = ""; });
+    const starters = state.matchPlayers.filter((entry) => entry.is_starter).sort(byCreatedAt);
+    const active = state.matchPlayers.filter((entry) => entry.status === "on").sort((a, b) => slotIndex(a.slot_key, slots) - slotIndex(b.slot_key, slots));
+    const shownPlayers = setup ? starters : active;
+
+    slots.forEach((slot, index) => {
+      const entry = setup ? starters[index] : active.find((player) => player.slot_key === slot.key);
+      const position = document.createElement("div");
+      position.className = `position-slot${state.selectedSlotKey === slot.key ? " slot-selected" : ""}${entry?.player_id === state.selectedPlayerId ? " player-selected" : ""}`;
+      position.dataset.slotKey = slot.key;
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = `slot-button${entry ? " occupied" : ""}`;
+      button.draggable = Boolean(entry) && !setup && game.status !== "ended";
+      button.setAttribute("aria-label", entry ? `${entry.player?.name || "Player"} at ${slot.position}` : `Empty ${slot.position} position`);
+      button.innerHTML = entry
+        ? `<span class="shirt-number">${esc(entry.player?.jersey_number || "–")}</span><span class="slot-player-name">${esc(entry.player?.name || "Player")}</span><span class="slot-position-label">${esc(slot.position)}</span>`
+        : `<span class="empty-position">+</span><span class="slot-position-label">${esc(slot.position)}</span>`;
+      button.addEventListener("click", () => {
+        if (setup || game.status === "ended") {
+          if (entry) {
+            state.selectedPlayerId = entry.player_id;
+            renderGame();
+          }
+          return;
+        }
+        state.selectedSlotKey = slot.key;
+        if (state.selectedPlayerId) {
+          placePlayerInSlot(state.selectedPlayerId, slot.key).catch(showError);
+        } else if (entry) {
+          state.selectedPlayerId = entry.player_id;
+          renderGame();
+        } else {
+          renderGame();
+        }
+      });
+      button.addEventListener("dragstart", (event) => {
+        if (!entry || setup || game.status === "ended") return;
+        state.draggedPlayerId = entry.player_id;
+        event.dataTransfer?.setData("text/plain", entry.player_id);
+      });
+      button.addEventListener("dragend", () => { state.draggedPlayerId = ""; });
+      position.addEventListener("dragover", (event) => { if (!setup && game.status !== "ended") event.preventDefault(); });
+      position.addEventListener("drop", (event) => {
+        event.preventDefault();
+        const playerId = event.dataTransfer?.getData("text/plain") || state.draggedPlayerId;
+        if (playerId) placePlayerInSlot(playerId, slot.key).catch(showError);
+      });
+      position.append(button);
+      if (entry && !setup && game.status !== "ended") {
+        const takeOff = document.createElement("button");
+        takeOff.type = "button";
+        takeOff.className = "take-off-button";
+        takeOff.textContent = "Take off";
+        takeOff.setAttribute("aria-label", `Take ${entry.player?.name || "player"} off the pitch`);
+        takeOff.addEventListener("click", () => takePlayerOff(entry.player_id).catch(showError));
+        position.append(takeOff);
+      }
+      rows[slot.row].append(position);
+    });
+    const onField = setup ? shownPlayers : active.filter((player) => player.slot_key);
+    if (!onField.length) {
+      byId("row-forwards").innerHTML = '<div class="pitch-empty">Choose your players to set up the pitch</div>';
+    }
+  }
+
+  function byCreatedAt(a, b) {
+    return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
+  }
+
+  function slotIndex(key, slots) {
+    const index = slots.findIndex((slot) => slot.key === key);
+    return index < 0 ? Number.MAX_SAFE_INTEGER : index;
+  }
+
+  function renderMatchBench(elapsed) {
+    const bench = state.matchPlayers.filter((entry) => entry.status === "bench" && !(state.game.status === "setup" && entry.is_starter));
+    const list = byId("game-bench-list");
+    list.innerHTML = bench.length ? bench.map((entry) => {
+      const played = playedSeconds(entry, elapsed);
+      return `<button class="match-player-card${entry.player_id === state.selectedPlayerId ? " selected" : ""}" type="button" data-match-player="${esc(entry.player_id)}" draggable="${state.game.status === "live"}">
+        <span class="bench-number">${esc(entry.player?.jersey_number || "–")}</span>
+        <span class="match-player-info"><strong>${esc(entry.player?.name || "Player")}</strong><span>${entry.has_played ? "Subbed off" : entry.is_starter ? "Starting" : "Bench"} · ${formatStat(played)} played</span></span>
+        <span class="player-status-mini">${entry.has_played ? "Played" : "Bench"}</span>
+      </button>`;
+    }).join("") : `<div class="bench-empty">${state.game.status === "setup" ? "Add your substitutes using Players." : "No substitutes on the bench."}</div>`;
+
+    list.querySelectorAll("[data-match-player]").forEach((button) => {
+      button.addEventListener("click", () => {
+        const id = button.dataset.matchPlayer;
+        if (state.selectedSlotKey && state.game.status === "live") {
+          placePlayerInSlot(id, state.selectedSlotKey).catch(showError);
+          return;
+        }
+        state.selectedPlayerId = state.selectedPlayerId === id ? "" : id;
+        state.selectedSlotKey = "";
+        renderGame();
+      });
+      button.addEventListener("dragstart", (event) => {
+        state.draggedPlayerId = button.dataset.matchPlayer;
+        event.dataTransfer?.setData("text/plain", button.dataset.matchPlayer);
+      });
+    });
+  }
+
+  function renderStats(elapsed) {
+    const sorted = [...state.matchPlayers].sort((a, b) => playedSeconds(a, elapsed) - playedSeconds(b, elapsed));
+    const maxPlayed = Math.max(0, ...sorted.map((entry) => playedSeconds(entry, elapsed)));
+    byId("stats-table").innerHTML = sorted.length ? sorted.map((entry) => {
+      const seconds = playedSeconds(entry, elapsed);
+      const positions = elapsedByPosition(entry, elapsed);
+      const positionText = Object.entries(positions).filter(([, value]) => value > 0).sort((a, b) => b[1] - a[1])
+        .map(([position, value]) => `${esc(position)} ${formatStat(value)}`).join(" · ") || "—";
+      const status = entry.status === "on" ? "On pitch" : entry.has_played ? "Subbed off" : "Unused";
+      return `<tr class="${entry.has_played && seconds < maxPlayed ? "low-minutes" : ""}">
+        <td><span class="table-player"><span class="table-jersey">${esc(entry.player?.jersey_number || "–")}</span>${esc(entry.player?.name || "Player")}</span></td>
+        <td><span class="status-text status-${entry.status}">${status}</span></td>
+        <td>${formatStat(seconds)}${entry.has_played && seconds < maxPlayed ? '<span class="low-flag">LOW</span>' : ""}</td>
+        <td>${formatStat(benchSeconds(entry, elapsed))}</td><td class="position-stats">${positionText}</td>
+      </tr>`;
+    }).join("") : '<tr><td class="table-empty" colspan="5">Choose players from the club squad to get started.</td></tr>';
+  }
+
+  function renderEvents() {
+    byId("event-count").textContent = state.events.length;
+    byId("event-list").innerHTML = state.events.length ? state.events.map((event) => {
+      const details = event.details || {};
+      return `<div class="event-row"><span class="event-time">${formatClock(event.elapsed_seconds)}</span><div class="event-copy"><strong>${esc(eventLabel(event.kind, details))}</strong><span>${esc(eventDescription(event.kind, details))}</span></div></div>`;
+    }).join("") : '<p class="event-empty">Substitutions and lineup changes will appear here.</p>';
+  }
+
+  function eventLabel(kind, details) {
+    if (kind === "substitution") return "Substitution";
+    if (kind === "position") return "Position change";
+    if (kind === "formation") return "Formation change";
+    if (kind === "kickoff") return "Kick-off";
+    if (kind === "half_time") return "Half-time";
+    if (kind === "full_time") return "Full time";
+    return details.label || "Match update";
+  }
+
+  function eventDescription(kind, details) {
+    if (kind === "substitution") return `${details.offName ? `${details.offName} off` : "Position filled"}${details.onName ? ` · ${details.onName} on` : ""}`;
+    if (kind === "position") return `${details.playerName || "Player"} · ${details.from || "—"} → ${details.to || "—"}`;
+    if (kind === "formation") return `${details.from || "—"} → ${details.to || "—"}`;
+    return details.label || "";
+  }
+
+  async function loadRoster() {
+    if (!state.club) return;
+    state.roster = await query(client.from("players").select("*").eq("club_id", state.club.id).is("archived_at", null).order("name"));
+    byId("squad-count").textContent = state.roster.length;
+    byId("roster-count").textContent = state.roster.length;
+    renderRoster();
+  }
+
+  function renderRoster() {
+    byId("roster-list").innerHTML = state.roster.length ? state.roster.map((player) => `
+      <div class="roster-row"><span class="table-jersey">${esc(player.jersey_number || "–")}</span><strong>${esc(player.name)}</strong><span class="roster-tag">Club player</span><button class="remove-player" type="button" data-archive-player="${esc(player.id)}" aria-label="Remove ${esc(player.name)}">Remove</button></div>
+    `).join("") : '<div class="roster-empty">No players added yet. Add the club squad above, one player per line.</div>';
+  }
+
+  function parseRosterLines(text) {
+    return text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).map((line) => {
+      const numbered = line.match(/^#?(\d{1,2})\s*[-,:]?\s+(.+)$/);
+      if (numbered) return { jersey_number: Number(numbered[1]), name: numbered[2].trim(), club_id: state.club.id };
+      return { jersey_number: null, name: line, club_id: state.club.id };
+    });
+  }
+
+  async function archivePlayer(playerId) {
+    const related = state.games.length ? await query(client.from("game_players").select("game_id").eq("player_id", playerId)) : [];
+    const gameIds = [...new Set(related.map((row) => row.game_id))];
+    if (gameIds.length) {
+      const games = await query(client.from("games").select("id,status").in("id", gameIds));
+      if (games.some((game) => game.status !== "ended")) throw new Error("This player is selected for a game in progress or setup. Remove them from that match before removing them from the club squad.");
+    }
+    await query(client.from("players").update({ archived_at: new Date().toISOString() }).eq("id", playerId));
+    await loadRoster();
+    toast("Player removed from the club squad.");
+  }
+
+  async function openPlayersDialog() {
+    const [roster, busyGames] = await Promise.all([
+      query(client.from("players").select("*").eq("club_id", state.club.id).is("archived_at", null).order("name")),
+      query(client.from("games").select("id").eq("club_id", state.club.id).eq("status", "live").neq("id", state.game.id)),
+    ]);
+    const busyIds = new Set();
+    if (busyGames.length) {
+      const busyRows = await query(client.from("game_players").select("player_id").in("game_id", busyGames.map((game) => game.id)));
+      busyRows.forEach((row) => busyIds.add(row.player_id));
+    }
+    const existing = new Map(state.matchPlayers.map((entry) => [entry.player_id, entry]));
+    const slotCount = gameSlots(state.game.formation).length;
+    byId("selection-summary").textContent = `${state.matchPlayers.filter((entry) => entry.is_starter).length} starting · ${state.matchPlayers.length} selected · ${slotCount} positions`;
+    byId("player-picker-list").innerHTML = roster.length ? roster.map((player) => {
+      const current = existing.get(player.id);
+      const locked = Boolean(current?.has_played);
+      const busy = busyIds.has(player.id) && !current;
+      const selected = Boolean(current);
+      const role = current?.is_starter ? "starter" : "bench";
+      const roleControl = state.game.status === "setup"
+        ? `<select class="player-role" aria-label="${esc(player.name)} match role" ${locked || busy ? "disabled" : ""}><option value="bench" ${role === "bench" ? "selected" : ""}>Bench</option><option value="starter" ${role === "starter" ? "selected" : ""}>Starting</option></select>`
+        : `<span class="picker-role">${current?.is_starter ? "Starter" : current ? "Bench" : ""}</span>`;
+      return `<label class="picker-row${busy ? " picker-busy" : ""}${locked ? " picker-locked" : ""}">
+        <input type="checkbox" class="player-choice" value="${esc(player.id)}" ${selected ? "checked" : ""} ${busy || locked ? "disabled" : ""} />
+        <span class="picker-number">${esc(player.jersey_number || "–")}</span><span class="picker-name"><strong>${esc(player.name)}</strong><small>${busy ? "Already in another live game" : locked ? "Played — can't be removed" : "Club squad"}</small></span>${roleControl}
+      </label>`;
+    }).join("") : '<p class="picker-empty">Add players to the club squad before creating a match lineup.</p>';
+    byId("players-dialog").showModal();
+  }
+
+  async function saveGamePlayers(event) {
+    event.preventDefault();
+    const game = state.game;
+    const selected = [...byId("player-picker-list").querySelectorAll(".picker-row")].map((row) => {
+      const checkbox = row.querySelector(".player-choice");
+      return checkbox.checked ? {
+        player_id: checkbox.value,
+        is_starter: game.status === "setup" && row.querySelector(".player-role")?.value === "starter",
+      } : null;
+    }).filter(Boolean);
+    const currentByPlayer = new Map(state.matchPlayers.map((entry) => [entry.player_id, entry]));
+    const selectedIds = new Set(selected.map((item) => item.player_id));
+    for (const entry of state.matchPlayers) {
+      if (entry.has_played && !selectedIds.has(entry.player_id)) throw new Error("Players who have played cannot be removed from this match.");
+    }
+    const starterCount = selected.filter((item) => item.is_starter).length;
+    const requiredSlots = gameSlots(game.formation).length;
+    if (game.status === "setup" && starterCount > requiredSlots) throw new Error(`Choose no more than ${requiredSlots} starters for this formation.`);
+
+    for (const entry of state.matchPlayers) {
+      if (!selectedIds.has(entry.player_id)) {
+        await query(client.from("game_players").delete().eq("id", entry.id));
+        continue;
+      }
+      const chosen = selected.find((item) => item.player_id === entry.player_id);
+      if (game.status === "setup" && !entry.has_played && entry.is_starter !== chosen.is_starter) {
+        await query(client.from("game_players").update({ is_starter: chosen.is_starter }).eq("id", entry.id));
+      }
+    }
+
+    const additions = selected.filter((item) => !currentByPlayer.has(item.player_id)).map((item) => ({
+      game_id: game.id,
+      player_id: item.player_id,
+      status: "bench",
+      is_starter: item.is_starter,
+      has_played: false,
+      position_seconds: {},
+      bench_since: game.status === "live" ? currentElapsed(game) : null,
+    }));
+    if (additions.length) await query(client.from("game_players").insert(additions));
+    byId("players-dialog").close();
+    state.selectedPlayerId = "";
+    await loadGame(game.id);
+    toast("Match squad saved.");
+  }
+
+  function closeActiveSegment(entry, elapsed) {
+    const positionSeconds = { ...(entry.position_seconds || {}) };
+    const seconds = entry.segment_since === null ? 0 : Math.max(0, elapsed - entry.segment_since);
+    if (entry.position && seconds > 0) positionSeconds[entry.position] = (positionSeconds[entry.position] || 0) + seconds;
+    return {
+      played_seconds: entry.played_seconds + seconds,
+      position_seconds: positionSeconds,
+      segment_since: null,
+    };
+  }
+
+  function closeBenchSegment(entry, elapsed) {
+    const seconds = entry.bench_since === null ? 0 : Math.max(0, elapsed - entry.bench_since);
+    return { bench_seconds: entry.bench_seconds + seconds, bench_since: null };
+  }
+
+  async function writeEvent(kind, elapsed, details, gameId) {
+    await query(client.from("game_events").insert({
+      game_id: gameId,
+      kind,
+      elapsed_seconds: elapsed,
+      details,
+      created_by: state.session.user.id,
+    }));
+  }
+
+  async function startGame() {
+    const game = state.game;
+    const starters = state.matchPlayers.filter((entry) => entry.is_starter).sort(byCreatedAt);
+    const slots = gameSlots(game.formation);
+    if (starters.length !== slots.length) throw new Error(`Choose exactly ${slots.length} starters for this formation before kick-off.`);
+    const assignments = starters.map((entry, index) => ({
+      player_id: entry.player_id,
+      slot_key: slots[index].key,
+      position: slots[index].position,
+    }));
+    await query(client.rpc("start_game", {
+      target_game_id: game.id,
+      starting_assignments: assignments,
+    }));
+    unlockAudio();
+    await loadGame(game.id);
+  }
+
+  async function toggleClock() {
+    const game = state.game;
+    if (game.status === "setup") {
+      await startGame();
+      return;
+    }
+    if (game.status !== "live") return;
+    const elapsed = currentElapsed(game);
+    if (game.clock_started_at) {
+      await query(client.from("games").update({ elapsed_seconds: elapsed, clock_started_at: null }).eq("id", game.id).eq("status", "live"));
+      await loadGame(game.id);
+      return;
+    }
+    const boundary = game.current_half * halfSeconds(game);
+    const advancing = elapsed >= boundary && game.current_half < game.halves;
+    const patch = {
+      elapsed_seconds: elapsed,
+      current_half: advancing ? game.current_half + 1 : game.current_half,
+      clock_started_at: new Date().toISOString(),
+    };
+    await query(client.from("games").update(patch).eq("id", game.id).eq("status", "live"));
+    unlockAudio();
+    await loadGame(game.id);
+  }
+
+  async function pauseAtBoundary() {
+    const game = state.game;
+    const boundarySeconds = game.current_half * halfSeconds(game);
+    const token = `${game.id}:${game.current_half}`;
+    if (state.completedBoundary === token) return;
+    state.completedBoundary = token;
+    const finalHalf = game.current_half >= game.halves;
+    const completed = finalHalf
+      ? await query(client.rpc("finish_game", {
+        target_game_id: game.id,
+        final_elapsed_seconds: boundarySeconds,
+        event_label: "Full time",
+      }))
+      : await query(client.rpc("pause_game_half", {
+        target_game_id: game.id,
+        expected_half: game.current_half,
+      }));
+    if (completed) {
+      ringWhistle();
+    } else {
+      state.completedBoundary = "";
+    }
+    await loadGame(game.id);
+  }
+
+  function checkHalfBoundary(elapsed) {
+    const boundary = state.game.current_half * halfSeconds();
+    const token = `${state.game.id}:${state.game.current_half}`;
+    if (elapsed >= boundary && state.completedBoundary !== token) {
+      pauseAtBoundary().catch((error) => {
+        state.completedBoundary = "";
+        showError(error);
+      });
+    }
+  }
+
+  async function endGame() {
+    if (!window.confirm("End this game? The clock will stop and substitutions will be locked.")) return;
+    const game = state.game;
+    const elapsed = currentElapsed(game);
+    const ended = await query(client.rpc("finish_game", {
+      target_game_id: game.id,
+      final_elapsed_seconds: elapsed,
+      event_label: "Game ended by coach",
+    }));
+    await loadGame(game.id);
+    toast(ended ? "Game ended. Match changes are now locked." : "This game had already ended.");
+  }
+
+  async function closeGame() {
+    if (!window.confirm("Delete this game and its match history for all coaches? This cannot be undone.")) return;
+    const gameId = state.game.id;
+    await query(client.from("games").delete().eq("id", gameId));
+    if (state.gameChannel) client.removeChannel(state.gameChannel);
+    state.gameChannel = null;
+    state.game = null;
+    await loadGames();
+    setView("games");
+    toast("Game deleted.");
+  }
+
+  async function placePlayerInSlot(playerId, slotKey) {
+    const game = state.game;
+    if (!game || game.status !== "live") return;
+    const player = state.matchPlayers.find((entry) => entry.player_id === playerId);
+    const slot = gameSlots(game.formation).find((item) => item.key === slotKey);
+    if (!player || !slot) return;
+    const elapsed = currentElapsed(game);
+    const occupant = state.matchPlayers.find((entry) => entry.status === "on" && entry.slot_key === slotKey);
+    if (player.status === "on") {
+      if (player.player_id === occupant?.player_id) {
+        state.selectedSlotKey = slotKey;
+        state.selectedPlayerId = playerId;
+        renderGame();
+        return;
+      }
+      if (occupant) {
+        const playerPatch = closeActiveSegment(player, elapsed);
+        const occupantPatch = closeActiveSegment(occupant, elapsed);
+        await query(client.from("game_players").update({ ...playerPatch, slot_key: slotKey, position: occupant.position, segment_since: elapsed }).eq("id", player.id));
+        await query(client.from("game_players").update({ ...occupantPatch, slot_key: player.slot_key, position: player.position, segment_since: elapsed }).eq("id", occupant.id));
+        await writeEvent("position", elapsed, { playerName: player.player?.name, from: player.position, to: occupant.position }, game.id);
+      } else {
+        const patch = closeActiveSegment(player, elapsed);
+        await query(client.from("game_players").update({ ...patch, slot_key: slotKey, position: slot.position, segment_since: elapsed }).eq("id", player.id));
+        await writeEvent("position", elapsed, { playerName: player.player?.name, from: player.position, to: slot.position }, game.id);
+      }
+    } else {
+      const incomingPatch = closeBenchSegment(player, elapsed);
+      if (occupant) {
+        const outgoingPatch = closeActiveSegment(occupant, elapsed);
+        await query(client.from("game_players").update({
+          ...outgoingPatch, status: "bench", slot_key: null, bench_since: elapsed,
+        }).eq("id", occupant.id));
+      }
+      await query(client.from("game_players").update({
+        ...incomingPatch,
+        status: "on",
+        has_played: true,
+        slot_key: slotKey,
+        position: slot.position,
+        segment_since: elapsed,
+        bench_since: null,
+      }).eq("id", player.id));
+      await writeEvent("substitution", elapsed, {
+        ...(occupant ? { offName: occupant.player?.name } : {}),
+        onName: player.player?.name,
+        position: slot.position,
+      }, game.id);
+    }
+    state.selectedPlayerId = "";
+    state.selectedSlotKey = "";
+    await loadGame(game.id);
+  }
+
+  async function takePlayerOff(playerId) {
+    const game = state.game;
+    const player = state.matchPlayers.find((entry) => entry.player_id === playerId);
+    if (!player || player.status !== "on" || game?.status !== "live") return;
+    const elapsed = currentElapsed(game);
+    const patch = closeActiveSegment(player, elapsed);
+    await query(client.from("game_players").update({
+      ...patch,
+      status: "bench",
+      slot_key: null,
+      bench_since: elapsed,
+    }).eq("id", player.id));
+    await writeEvent("substitution", elapsed, { offName: player.player?.name, onName: "", position: player.position }, game.id);
+    state.selectedPlayerId = "";
+    await loadGame(game.id);
+  }
+
+  async function applyFormation() {
+    const game = state.game;
+    const formation = byId("custom-formation").value.trim() || byId("formation-select").value;
+    const slots = gameSlots(formation);
+    if (!slots.length) throw new Error("Enter an outfield formation such as 2-3-1.");
+    if (game.status === "setup") {
+      const starters = state.matchPlayers.filter((entry) => entry.is_starter).length;
+      if (starters > slots.length) throw new Error(`This formation has ${slots.length} positions. Change your starting players before applying it.`);
+      await query(client.from("games").update({ formation }).eq("id", game.id));
+    } else if (game.status === "live") {
+      const elapsed = currentElapsed(game);
+      const active = state.matchPlayers.filter((entry) => entry.status === "on").sort((a, b) => slotIndex(a.slot_key, gameSlots(game.formation)) - slotIndex(b.slot_key, gameSlots(game.formation)));
+      const remaining = active.slice(0, slots.length);
+      for (let index = slots.length; index < active.length; index += 1) {
+        const player = active[index];
+        await query(client.from("game_players").update({
+          ...closeActiveSegment(player, elapsed), status: "bench", slot_key: null, bench_since: elapsed,
+        }).eq("id", player.id));
+      }
+      for (let index = 0; index < remaining.length; index += 1) {
+        const player = remaining[index];
+        const slot = slots[index];
+        const patch = closeActiveSegment(player, elapsed);
+        await query(client.from("game_players").update({
+          ...patch, slot_key: slot.key, position: slot.position, segment_since: elapsed,
+        }).eq("id", player.id));
+      }
+      await query(client.from("games").update({ formation }).eq("id", game.id));
+    }
+    await writeEvent("formation", currentElapsed(game), { from: game.formation, to: formation }, game.id);
+    byId("custom-formation").value = "";
+    await loadGame(game.id);
+    toast(`Formation changed to ${formation}.`);
+  }
+
+  async function updateMatchLength() {
+    const minutes = Number(byId("half-minutes").value);
+    const halves = Number(byId("half-count").value);
+    if (!Number.isInteger(minutes) || minutes < 1 || minutes > 120 || !Number.isInteger(halves) || halves < 1 || halves > 4) {
+      throw new Error("Choose 1–120 minutes per half and between 1 and 4 halves.");
+    }
+    await query(client.from("games").update({ half_minutes: minutes, halves }).eq("id", state.game.id).eq("status", "setup"));
+    await loadGame(state.game.id);
+  }
+
+  async function handleRosterAdd(event) {
+    event.preventDefault();
+    const players = parseRosterLines(byId("roster-lines").value);
+    if (!players.length) throw new Error("Enter at least one player name.");
+    await query(client.from("players").insert(players));
+    byId("roster-lines").value = "";
+    await loadRoster();
+    toast(`${players.length} player${players.length === 1 ? "" : "s"} added to the club squad.`);
+  }
+
+  async function handleCreateGame(event) {
+    event.preventDefault();
+    const name = byId("new-game-name").value.trim();
+    if (!name) throw new Error("Enter a name for this game.");
+    const game = await query(client.from("games").insert({
+      club_id: state.club.id,
+      name,
+      created_by: state.session.user.id,
+    }).select("*").single());
+    byId("create-game-dialog").close();
+    byId("create-game-form").reset();
+    await loadGames();
+    await openGame(game.id);
+  }
+
+  async function handleCreateClub(event) {
+    event.preventDefault();
+    const name = byId("club-name").value.trim();
+    const club = await query(client.rpc("create_club", { club_name: name }));
+    displayClub(club);
+  }
+
+  async function handleJoinClub(event) {
+    event.preventDefault();
+    const code = byId("join-code").value.trim();
+    const club = await query(client.rpc("join_club_by_code", { invite_code: code }));
+    displayClub(club);
+  }
+
+  async function requestSignIn(event) {
+    event.preventDefault();
+    const email = byId("sign-in-email").value.trim();
+    const message = byId("auth-message");
+    message.textContent = "";
+    const { error } = await client.auth.signInWithOtp({
+      email,
+      options: { emailRedirectTo: window.location.href.split("#")[0] },
+    });
+    if (error) throw error;
+    message.textContent = "Check your inbox for a secure sign-in link.";
+  }
+
+  async function handleAuthChange(session) {
+    state.session = session;
+    if (!session) {
+      if (state.clubChannel) client.removeChannel(state.clubChannel);
+      if (state.gameChannel) client.removeChannel(state.gameChannel);
+      state.clubChannel = null;
+      state.gameChannel = null;
+      state.club = null;
+      state.game = null;
+      showScreen("auth-screen");
+      return;
+    }
+    try {
+      await loadWorkspace();
+    } catch (error) {
+      showError(error);
+    }
+  }
+
+  function unlockAudio() {
+    if (!state.audioContext) {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (AudioContextClass) state.audioContext = new AudioContextClass();
+    }
+    if (state.audioContext?.state === "suspended") state.audioContext.resume().catch((error) => console.warn("Audio could not be enabled.", error));
+  }
+
+  function ringWhistle() {
+    if ("vibrate" in navigator) navigator.vibrate([130, 110, 130, 110, 260]);
+    try {
+      unlockAudio();
+      if (!state.audioContext) return;
+      const now = state.audioContext.currentTime;
+      [0, 0.28, 0.56].forEach((offset) => {
+        const oscillator = state.audioContext.createOscillator();
+        const gain = state.audioContext.createGain();
+        oscillator.frequency.value = 880;
+        gain.gain.setValueAtTime(0.0001, now + offset);
+        gain.gain.exponentialRampToValueAtTime(0.18, now + offset + 0.025);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.17);
+        oscillator.connect(gain);
+        gain.connect(state.audioContext.destination);
+        oscillator.start(now + offset);
+        oscillator.stop(now + offset + 0.18);
+      });
+    } catch (error) {
+      console.warn("The match-end sound could not be played.", error);
+    }
+  }
+
+  document.querySelectorAll(".nav-item").forEach((button) => {
+    button.addEventListener("click", () => setView(button.dataset.view));
+  });
+  byId("help-view").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-guide-view]");
+    if (button) setView(button.dataset.guideView);
+  });
+  byId("game-search").addEventListener("input", renderGames);
+  byId("create-game-open").addEventListener("click", () => byId("create-game-dialog").showModal());
+  document.querySelectorAll("[data-close-dialog]").forEach((button) => {
+    button.addEventListener("click", () => byId(button.dataset.closeDialog).close());
+  });
+  byId("create-game-form").addEventListener("submit", (event) => { event.preventDefault(); action(() => handleCreateGame(event)); });
+  byId("sign-in-form").addEventListener("submit", (event) => { event.preventDefault(); action(() => requestSignIn(event)); });
+  byId("create-club-form").addEventListener("submit", (event) => { event.preventDefault(); action(() => handleCreateClub(event)); });
+  byId("join-club-form").addEventListener("submit", (event) => { event.preventDefault(); action(() => handleJoinClub(event)); });
+  byId("add-roster-form").addEventListener("submit", (event) => { event.preventDefault(); action(() => handleRosterAdd(event)); });
+  byId("manage-players-open").addEventListener("click", () => action(openPlayersDialog));
+  byId("players-inline-open").addEventListener("click", () => action(openPlayersDialog));
+  byId("manage-players-form").addEventListener("submit", (event) => { event.preventDefault(); action(() => saveGamePlayers(event)); });
+  byId("game-clock-action").addEventListener("click", () => {
+    unlockAudio();
+    action(async () => {
+      const starting = state.game.status === "setup";
+      if (starting) {
+        await updateMatchLength();
+        if (state.game.status !== "setup") {
+          toast("Another coach has already started this game.");
+          return;
+        }
+      }
+      await toggleClock();
+    });
+  });
+  byId("end-game").addEventListener("click", () => action(endGame));
+  byId("delete-game").addEventListener("click", () => action(closeGame));
+  byId("back-to-games").addEventListener("click", () => setView("games"));
+  byId("apply-formation").addEventListener("click", () => action(applyFormation));
+  byId("half-minutes").addEventListener("change", () => action(updateMatchLength));
+  byId("half-count").addEventListener("change", () => action(updateMatchLength));
+  byId("roster-list").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-archive-player]");
+    if (button && window.confirm("Remove this player from the club squad? Their match history will be kept.")) {
+      action(() => archivePlayer(button.dataset.archivePlayer));
+    }
+  });
+  byId("game-list").addEventListener("click", (event) => {
+    const open = event.target.closest("[data-open-game]");
+    if (open) action(() => openGame(open.dataset.openGame));
+    if (event.target.closest("[data-create-game]")) byId("create-game-dialog").showModal();
+  });
+  document.querySelector(".match-squad-panel").addEventListener("dragover", (event) => {
+    if (state.game?.status === "live") event.preventDefault();
+  });
+  document.querySelector(".match-squad-panel").addEventListener("drop", (event) => {
+    event.preventDefault();
+    const playerId = event.dataTransfer?.getData("text/plain") || state.draggedPlayerId;
+    if (playerId) takePlayerOff(playerId).catch(showError);
+  });
+  byId("sign-out").addEventListener("click", () => action(() => client.auth.signOut()));
+  byId("sign-out-onboarding").addEventListener("click", () => action(() => client.auth.signOut()));
+  byId("copy-code").addEventListener("click", () => action(async () => {
+    await navigator.clipboard.writeText(state.club.join_code);
+    toast("Coach invite code copied.");
+  }));
+
+  window.setInterval(() => {
+    if (state.game?.status === "live" && state.game.clock_started_at) {
+      const elapsed = currentElapsed();
+      if (elapsed >= state.game.current_half * halfSeconds()) checkHalfBoundary(elapsed);
+    }
+    if (state.view === "game" && state.game) renderGame();
+  }, 1000);
+
+  client.auth.onAuthStateChange((_event, session) => {
+    window.setTimeout(() => handleAuthChange(session), 0);
+  });
+  client.auth.getSession().then(({ data, error }) => {
+    if (error) throw error;
+    return handleAuthChange(data.session);
+  }).catch(showError);
+}
