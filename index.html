@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f5f6f2" />
+    <title>Touchline — Soccer sub tracker</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="styles.css" />
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="supabase-config.js"></script>
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <main id="setup-screen" class="screen centered-screen" hidden>
+      <section class="setup-card">
+        <a class="brand" href="#"><span class="brand-mark">T</span><span>touchline<span class="brand-period">.</span></span></a>
+        <div class="eyebrow">ONE-TIME SETUP</div>
+        <h1>Connect your Supabase project</h1>
+        <p>Open <code>supabase-config.js</code> and add your project URL and public anon key. Then run <code>supabase/schema.sql</code> in the Supabase SQL Editor.</p>
+        <p class="muted">Use only the public anon key here, never a service-role key. Access is protected by database row-level security.</p>
+      </section>
+    </main>
+
+    <main id="auth-screen" class="screen centered-screen" hidden>
+      <section class="auth-card">
+        <a class="brand" href="#"><span class="brand-mark">T</span><span>touchline<span class="brand-period">.</span></span></a>
+        <div class="eyebrow">YOUR TEAM, IN SYNC</div>
+        <h1>Good match starts here.</h1>
+        <p class="muted">Sign in with your email. We’ll send you a secure link to open your coaches’ workspace.</p>
+        <form id="sign-in-form">
+          <label for="sign-in-email">Email address</label>
+          <input id="sign-in-email" name="email" type="email" autocomplete="email" placeholder="coach@example.com" required />
+          <button class="button button-primary full-button" type="submit">Email me a sign-in link <span>→</span></button>
+        </form>
+        <p class="form-message" id="auth-message" aria-live="polite"></p>
+        <p class="auth-footnote">New to Touchline? Your first sign-in creates your coach account.</p>
+      </section>
+    </main>
+
+    <main id="onboarding-screen" class="screen centered-screen" hidden>
+      <section class="onboarding-card">
+        <a class="brand" href="#"><span class="brand-mark">T</span><span>touchline<span class="brand-period">.</span></span></a>
+        <div class="eyebrow">COACHES WORKSPACE</div>
+        <h1>Bring your coaches together.</h1>
+        <p class="muted">Create a club workspace or join your coaches with an invite code.</p>
+        <form id="create-club-form" class="onboarding-form">
+          <label for="club-name">Create a club workspace</label>
+          <div class="inline-form">
+            <input id="club-name" name="name" maxlength="60" placeholder="Club or team name" required />
+            <button class="button button-primary" type="submit">Create</button>
+          </div>
+        </form>
+        <div class="form-divider"><span>OR JOIN A TEAM</span></div>
+        <form id="join-club-form" class="onboarding-form">
+          <label for="join-code">Coach invite code</label>
+          <div class="inline-form">
+            <input id="join-code" name="code" maxlength="20" placeholder="Enter your team’s code" required />
+            <button class="button button-secondary" type="submit">Join</button>
+          </div>
+        </form>
+        <button id="sign-out-onboarding" class="text-button" type="button">Sign out</button>
+      </section>
+    </main>
+
+    <main id="app-screen" class="app-shell" hidden>
+      <aside class="sidebar">
+        <a class="brand" href="#" aria-label="Touchline home"><span class="brand-mark">T</span><span>touchline<span class="brand-period">.</span></span></a>
+        <div class="workspace-label">WORKSPACE</div>
+        <div class="team-switcher">
+          <span class="team-crest" id="team-initial">T</span>
+          <span class="team-switcher-copy"><strong id="team-name">Team</strong><span>Coaches workspace</span></span>
+        </div>
+        <nav class="main-nav" aria-label="Main navigation">
+          <span class="nav-section-label">TEAM</span>
+          <button class="nav-item active" data-view="games" type="button"><span class="nav-icon">◉</span>Games</button>
+          <button class="nav-item" data-view="squad" type="button"><span class="nav-icon">♙</span>Club squad <span class="nav-count" id="squad-count">0</span></button>
+          <span class="nav-section-label nav-help-label">HELP</span>
+          <button class="nav-item" data-view="help" type="button"><span class="nav-icon">?</span>How to use</button>
+        </nav>
+        <div class="sidebar-bottom">
+          <div class="invite-card">
+            <div class="invite-title"><strong>Invite your coaches</strong><button class="text-button copy-code" id="copy-code" type="button">Copy</button></div>
+            <p>Share this code so coaches can join your workspace.</p>
+            <code id="club-code">--------</code>
+          </div>
+          <div class="profile">
+            <span class="profile-avatar" id="profile-avatar">C</span>
+            <span class="profile-copy"><strong id="profile-email">Coach</strong><span>Coach</span></span>
+            <button class="sign-out-button" id="sign-out" type="button">Sign out</button>
+          </div>
+        </div>
+      </aside>
+
+      <section class="main-content">
+        <header class="topbar">
+          <div class="breadcrumb"><span id="breadcrumb-team">Team</span><span class="crumb-slash">/</span><strong id="breadcrumb-view">Games</strong></div>
+          <span class="sync-status" id="sync-status"><span class="sync-dot"></span> Live sync on</span>
+        </header>
+
+        <div class="page-content">
+          <section id="games-view" class="view">
+            <div class="page-heading">
+              <div><div class="eyebrow"><span class="eyebrow-line"></span> COACHES WORKSPACE</div><h1>Games</h1><p class="page-subtitle">Create a match, choose your squad and stay in sync on the touchline.</p></div>
+              <button class="button button-primary" id="create-game-open" type="button"><span class="plus">+</span> Create game</button>
+            </div>
+            <div class="games-toolbar">
+              <div><h2>Your games <span class="heading-count" id="game-count">0</span></h2><p>Matches and training games for your club.</p></div>
+              <label class="search-wrap"><span aria-hidden="true">⌕</span><input id="game-search" type="search" placeholder="Find a game" aria-label="Find a game" /></label>
+            </div>
+            <div class="game-list" id="game-list"></div>
+            <div class="page-footer"><span>TOUCHLINE</span><span>Made for the people on the sideline.</span></div>
+          </section>
+
+          <section id="squad-view" class="view" hidden>
+            <div class="page-heading">
+              <div><div class="eyebrow"><span class="eyebrow-line"></span> CLUB ROSTER</div><h1>Club squad</h1><p class="page-subtitle">One shared roster for all of your coaches and games.</p></div>
+            </div>
+            <section class="panel roster-panel">
+              <div class="panel-heading"><div><div class="eyebrow">PLAYERS</div><h2>Squad list <span class="heading-count" id="roster-count">0</span></h2></div></div>
+              <form id="add-roster-form" class="add-roster-form">
+                <label for="roster-lines">Add players, one per line</label>
+                <textarea id="roster-lines" rows="3" placeholder="Alex Taylor&#10;#12 Jamie Lee" required></textarea>
+                <div class="roster-form-bottom"><span>Names can include an optional shirt number, e.g. #12 Jamie Lee.</span><button class="button button-primary" type="submit">Add players</button></div>
+              </form>
+              <div class="roster-list" id="roster-list"></div>
+            </section>
+          </section>
+
+          <section id="help-view" class="view" hidden>
+            <div class="page-heading">
+              <div><div class="eyebrow"><span class="eyebrow-line"></span> COACH QUICK GUIDE</div><h1>How to use Touchline</h1><p class="page-subtitle">A simple match-day workflow for setting up your squad, making changes, and keeping everyone in sync.</p></div>
+            </div>
+            <div class="guide-callout"><span class="guide-callout-icon">i</span><p><strong>First time here?</strong> Sign in, create your club workspace, then add your players from <button class="inline-guide-link" type="button" data-guide-view="squad">Club squad</button>. Share the invite code in the sidebar with your coaches.</p></div>
+            <div class="guide-grid">
+              <article class="panel guide-card">
+                <span class="guide-step">01</span><div class="eyebrow">BEFORE MATCH DAY</div><h2>Build your club squad</h2>
+                <p>Open <strong>Club squad</strong> and add names one per line. Shirt numbers are optional; write <code>#12 Jamie Lee</code> to include one. Remove a player from the club list when they leave the team—past match records are kept.</p>
+                <button class="guide-link" type="button" data-guide-view="squad">Go to club squad <span>→</span></button>
+              </article>
+              <article class="panel guide-card">
+                <span class="guide-step">02</span><div class="eyebrow">SET UP A GAME</div><h2>Create a game &amp; pick players</h2>
+                <p>From <strong>Games</strong>, create a named game. Open it, tap <strong>Players</strong>, then select your match squad and mark who is starting. Players assigned to another live game are unavailable. Once a player has played, they can’t be removed from that match.</p>
+                <button class="guide-link" type="button" data-guide-view="games">Go to games <span>→</span></button>
+              </article>
+              <article class="panel guide-card">
+                <span class="guide-step">03</span><div class="eyebrow">KICK-OFF</div><h2>Set the clock &amp; formation</h2>
+                <p>Choose minutes per half and 1–4 halves. Pick a formation—4-4-2, 4-3-3, 4-2-3-1, 3-5-2 or 3-4-3—or enter your own outfield counts, such as <code>2-3-1</code> for 7-a-side. A goalkeeper is added automatically. Select the matching number of starters, then tap <strong>Start game</strong>.</p>
+              </article>
+              <article class="panel guide-card">
+                <span class="guide-step">04</span><div class="eyebrow">DURING THE GAME</div><h2>Make a substitution</h2>
+                <p>Select a player from the bench, then tap the position they’ll take. You can also tap a position first, then choose a player. Drag a player onto another position to move or swap them. Tap <strong>Take off</strong>, or drag an active player onto the match squad, to send them to the bench.</p>
+              </article>
+              <article class="panel guide-card">
+                <span class="guide-step">05</span><div class="eyebrow">HALF-TIME &amp; FULL-TIME</div><h2>Pause, adjust, resume</h2>
+                <p>The clock counts down and pauses itself at half-time. Make your changes, then tap <strong>Start 2nd half</strong> (or the next half). A three-beep alert plays and supported phones vibrate. Use <strong>End game</strong> to stop early; after a game ends, lineup changes are locked.</p>
+              </article>
+              <article class="panel guide-card">
+                <span class="guide-step">06</span><div class="eyebrow">TRACK THE GAME</div><h2>Check minutes &amp; match log</h2>
+                <p>Player stats show time on the pitch, time on the bench, and minutes by position. The least-played players appear first and are flagged. The match log lists the 12 latest substitutions and lineup changes. All coaches in the club see updates live.</p>
+              </article>
+            </div>
+            <div class="guide-footer-note"><strong>Good to know</strong><span>Paused games still reserve their players. Create a new game to start fresh—the club squad is shared. Deleting a game removes its history for every coach. If two coaches change the same player at once, the latest saved change may win.</span></div>
+            <div class="page-footer"><span>TOUCHLINE</span><span>Made for the people on the sideline.</span></div>
+          </section>
+
+          <section id="game-view" class="view" hidden>
+            <div class="page-heading game-page-heading">
+              <div><button class="back-link" id="back-to-games" type="button">← All games</button><div class="eyebrow" id="game-eyebrow">MATCH DAY</div><h1 id="game-title">Game</h1><p class="page-subtitle" id="game-subtitle"></p></div>
+              <div class="game-header-actions"><button class="button button-secondary" id="manage-players-open" type="button">Players <span id="game-roster-count" class="button-count">0</span></button><button class="button button-quiet danger-quiet" id="delete-game" type="button">Delete game</button></div>
+            </div>
+
+            <section class="match-card" id="match-card" aria-label="Game clock">
+              <div class="match-context"><span class="game-status-pill" id="game-status-pill">NOT LIVE</span><span id="half-label">Set up your squad</span></div>
+              <div class="match-clock">
+                <div class="clock-kicker" id="clock-kicker">TIME LEFT THIS HALF</div>
+                <div class="clock-number" id="clock-countdown">45:00</div>
+                <div class="clock-subline"><span><strong id="played-time">0:00</strong> played</span><span class="clock-separator">·</span><span><strong id="match-time-left">90:00</strong> left in match</span></div>
+              </div>
+              <div class="match-actions">
+                <label class="half-config" id="half-config">
+                  <span>HALVES</span><input id="half-minutes" type="number" min="1" max="120" value="45" aria-label="Minutes per half" /><span>min ×</span>
+                  <select id="half-count" aria-label="Number of halves"><option value="1">1 half</option><option value="2" selected>2 halves</option><option value="3">3 halves</option><option value="4">4 halves</option></select>
+                </label>
+                <button class="button button-primary match-main-button" id="game-clock-action" type="button">Start game <span>→</span></button>
+                <button class="button button-quiet end-game-button" id="end-game" type="button">End game</button>
+              </div>
+            </section>
+
+            <div class="game-toolbar panel">
+              <div class="formation-controls">
+                <label for="formation-select">FORMATION</label>
+                <select id="formation-select">
+                  <option value="" disabled>Select formation</option>
+                  <option value="4-4-2">4-4-2</option><option value="4-3-3" selected>4-3-3</option><option value="4-2-3-1">4-2-3-1</option><option value="3-5-2">3-5-2</option><option value="3-4-3">3-4-3</option>
+                </select>
+                <input id="custom-formation" type="text" inputmode="numeric" placeholder="e.g. 2-3-1" aria-label="Custom outfield formation" />
+                <button class="button button-secondary small-button" id="apply-formation" type="button">Apply</button>
+              </div>
+              <div class="interaction-hint"><span class="hint-dot"></span> Select a player, then tap a position. Drag to move or swap.</div>
+            </div>
+
+            <div class="game-layout">
+              <section class="panel pitch-panel" aria-labelledby="pitch-title">
+                <div class="panel-heading"><div><div class="eyebrow">MATCH FORMATION</div><h2 id="pitch-title">Pitch <span class="heading-count" id="pitch-player-count">0</span></h2></div><span class="formation-pill" id="formation-label">4 — 3 — 3</span></div>
+                <div class="pitch-wrap">
+                  <div class="pitch">
+                    <div class="pitch-markings" aria-hidden="true"><div class="pitch-halfway"></div><div class="pitch-circle"></div><div class="pitch-box pitch-box-top"></div><div class="pitch-box pitch-box-bottom"></div><div class="pitch-goal pitch-goal-top"></div><div class="pitch-goal pitch-goal-bottom"></div></div>
+                    <div class="formation-row" id="row-forwards"></div><div class="formation-row" id="row-attacking"></div><div class="formation-row" id="row-midfield"></div><div class="formation-row" id="row-defence"></div><div class="formation-row" id="row-goalkeeper"></div>
+                  </div>
+                  <div class="pitch-footnote"><span class="pitch-legend-dot"></span> On the pitch <span class="pitch-legend-bench"></span> On the bench</div>
+                </div>
+              </section>
+
+              <aside class="panel match-squad-panel">
+                <div class="panel-heading"><div><div class="eyebrow">MATCH SQUAD</div><h2>Players <span class="heading-count" id="match-player-count">0</span></h2></div><button class="icon-button" id="players-inline-open" type="button" aria-label="Choose players" title="Choose players">+</button></div>
+                <p class="panel-description" id="selection-hint">Choose a player below, then select a position on the pitch.</p>
+                <div class="game-bench-list" id="game-bench-list"></div>
+                <div class="takeoff-hint" id="takeoff-hint">Select a player on the pitch to take them off.</div>
+              </aside>
+            </div>
+
+            <div class="game-lower-grid">
+              <section class="panel stats-panel">
+                <div class="panel-heading"><div><div class="eyebrow">PLAYING TIME</div><h2>Player stats</h2></div><span class="small-muted">Least minutes first</span></div>
+                <div class="table-scroll"><table><thead><tr><th>PLAYER</th><th>STATUS</th><th>PLAYED</th><th>BENCH</th><th>TIME BY POSITION</th></tr></thead><tbody id="stats-table"></tbody></table></div>
+              </section>
+              <section class="panel log-panel">
+                <div class="panel-heading"><div><div class="eyebrow">MATCH LOG</div><h2>Changes</h2></div><span class="heading-count" id="event-count">0</span></div>
+                <div class="event-list" id="event-list"></div>
+              </section>
+            </div>
+          </section>
+        </div>
+      </section>
+    </main>
+
+    <dialog id="create-game-dialog" class="dialog">
+      <form id="create-game-form">
+        <div class="dialog-heading"><div><div class="eyebrow">MATCH DAY</div><h2>Create a game</h2></div><button class="icon-button dialog-close" type="button" data-close-dialog="create-game-dialog" aria-label="Close">×</button></div>
+        <label for="new-game-name">Game name</label><input id="new-game-name" name="name" maxlength="80" placeholder="e.g. Saturday vs Oakfield" required />
+        <button class="button button-primary full-button" type="submit">Create game <span>→</span></button>
+      </form>
+    </dialog>
+
+    <dialog id="players-dialog" class="dialog players-dialog">
+      <form id="manage-players-form">
+        <div class="dialog-heading"><div><div class="eyebrow">MATCH SQUAD</div><h2>Choose players</h2></div><button class="icon-button dialog-close" type="button" data-close-dialog="players-dialog" aria-label="Close">×</button></div>
+        <p class="muted dialog-intro">Pick this game's squad and mark the starting players. Players already in another live game are unavailable.</p>
+        <div class="selection-summary" id="selection-summary"></div>
+        <div class="player-picker-list" id="player-picker-list"></div>
+        <button class="button button-primary full-button" type="submit">Save match players</button>
+      </form>
+    </dialog>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <div id="sound-toggle" class="sr-only" aria-live="polite"></div>
+  </body>
+</html>
