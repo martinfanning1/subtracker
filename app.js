@@ -897,21 +897,78 @@ if (!client) {
     displayClub(club);
   }
 
+  function authRedirectUrl() {
+    return config.authRedirectUrl?.trim()
+      || `${window.location.origin}${window.location.pathname}${window.location.search}`;
+  }
+
+  function setAuthPanel(panelId) {
+    ["login-panel", "signup-panel", "forgot-panel"].forEach((id) => {
+      byId(id).hidden = id !== panelId;
+    });
+    byId("sign-in-password").value = "";
+    byId("auth-message").textContent = "";
+    if (panelId === "signup-panel") byId("sign-up-email").value = byId("sign-in-email").value;
+    if (panelId === "forgot-panel") byId("reset-email").value = byId("sign-in-email").value;
+  }
+
   async function requestSignIn(event) {
     event.preventDefault();
     const email = byId("sign-in-email").value.trim();
+    const password = byId("sign-in-password").value;
     const message = byId("auth-message");
     message.textContent = "";
-    const { error } = await client.auth.signInWithOtp({
-      email,
-      options: { emailRedirectTo: window.location.href.split("#")[0] },
-    });
+    const { error } = await client.auth.signInWithPassword({ email, password });
     if (error) throw error;
-    message.textContent = "Check your inbox for a secure sign-in link.";
   }
 
-  async function handleAuthChange(session) {
+  async function requestAccount(event) {
+    event.preventDefault();
+    const email = byId("sign-up-email").value.trim();
+    const password = byId("sign-up-password").value;
+    const confirmation = byId("sign-up-confirm").value;
+    if (password.length < 8) throw new Error("Choose a password with at least 8 characters.");
+    if (password !== confirmation) throw new Error("The passwords don’t match.");
+    const { data, error } = await client.auth.signUp({
+      email,
+      password,
+      options: { emailRedirectTo: authRedirectUrl() },
+    });
+    if (error) throw error;
+    if (data.session) {
+      byId("auth-message").textContent = "Account created. You’re signed in.";
+    } else {
+      byId("auth-message").textContent = "Account created. Check your email to confirm your address, then sign in with your password.";
+    }
+  }
+
+  async function requestPasswordReset(event) {
+    event.preventDefault();
+    const email = byId("reset-email").value.trim();
+    const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo: authRedirectUrl() });
+    if (error) throw error;
+    byId("auth-message").textContent = "If an account exists for that address, a password reset link is on its way.";
+  }
+
+  async function updatePassword(event) {
+    event.preventDefault();
+    const password = byId("new-password").value;
+    const confirmation = byId("new-password-confirm").value;
+    if (password.length < 8) throw new Error("Choose a password with at least 8 characters.");
+    if (password !== confirmation) throw new Error("The passwords don’t match.");
+    const { error } = await client.auth.updateUser({ password });
+    if (error) throw error;
+    byId("password-update-message").textContent = "Password saved.";
+    await loadWorkspace();
+    toast("Your password has been updated.");
+  }
+
+  async function handleAuthChange(event, session) {
     state.session = session;
+    if (event === "PASSWORD_RECOVERY" && session) {
+      showScreen("password-reset-screen");
+      return;
+    }
     if (!session) {
       if (state.clubChannel) client.removeChannel(state.clubChannel);
       if (state.gameChannel) client.removeChannel(state.gameChannel);
@@ -963,6 +1020,9 @@ if (!client) {
   document.querySelectorAll(".nav-item").forEach((button) => {
     button.addEventListener("click", () => setView(button.dataset.view));
   });
+  document.querySelectorAll("[data-auth-panel]").forEach((button) => {
+    button.addEventListener("click", () => setAuthPanel(button.dataset.authPanel));
+  });
   byId("help-view").addEventListener("click", (event) => {
     const button = event.target.closest("[data-guide-view]");
     if (button) setView(button.dataset.guideView);
@@ -974,6 +1034,9 @@ if (!client) {
   });
   byId("create-game-form").addEventListener("submit", (event) => { event.preventDefault(); action(() => handleCreateGame(event)); });
   byId("sign-in-form").addEventListener("submit", (event) => { event.preventDefault(); action(() => requestSignIn(event)); });
+  byId("sign-up-form").addEventListener("submit", (event) => { event.preventDefault(); action(() => requestAccount(event)); });
+  byId("password-reset-request-form").addEventListener("submit", (event) => { event.preventDefault(); action(() => requestPasswordReset(event)); });
+  byId("password-update-form").addEventListener("submit", (event) => { event.preventDefault(); action(() => updatePassword(event)); });
   byId("create-club-form").addEventListener("submit", (event) => { event.preventDefault(); action(() => handleCreateClub(event)); });
   byId("join-club-form").addEventListener("submit", (event) => { event.preventDefault(); action(() => handleJoinClub(event)); });
   byId("add-roster-form").addEventListener("submit", (event) => { event.preventDefault(); action(() => handleRosterAdd(event)); });
@@ -1034,11 +1097,11 @@ if (!client) {
     if (state.view === "game" && state.game) renderGame();
   }, 1000);
 
-  client.auth.onAuthStateChange((_event, session) => {
-    window.setTimeout(() => handleAuthChange(session), 0);
+  client.auth.onAuthStateChange((event, session) => {
+    window.setTimeout(() => handleAuthChange(event, session), 0);
   });
   client.auth.getSession().then(({ data, error }) => {
     if (error) throw error;
-    return handleAuthChange(data.session);
+    return handleAuthChange("INITIAL_SESSION", data.session);
   }).catch(showError);
 }

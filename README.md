@@ -8,15 +8,17 @@ This is a static web app backed by Supabase. It needs a Supabase project before 
 
 1. Create a Supabase project.
 2. In the Supabase SQL Editor, run [`supabase/schema.sql`](./supabase/schema.sql). This creates the tables, coach invite flow, row-level security policies, and Realtime publication.
-3. In **Authentication → Providers**, enable Email sign-in. In **Authentication → URL Configuration**, allow the URL you use to host the app (and your local development URL).
-4. Copy the project URL and its **public anon/publishable key** into [`supabase-config.js`](./supabase-config.js).
+3. In **Authentication → Providers**, enable the Email provider and choose whether email confirmation is required for new accounts.
+4. Copy the project URL and its **public anon/publishable key** into [`supabase-config.js`](./supabase-config.js). If you test on localhost but want sign-in links to open the deployed app, set `authRedirectUrl` to the deployed app URL (for example, `https://your-site.example.com/`).
 5. Serve the repository as a static site over HTTP(S) and open it in a browser. The app uses the Supabase JavaScript client from jsDelivr; no build step is required.
+
+In Supabase **Authentication → URL Configuration**, set **Site URL** to your deployed app URL and add that exact URL under **Redirect URLs**. The app sends `authRedirectUrl` when set; otherwise, it uses the current page URL without any old auth tokens. Allow the deployed URL for account confirmation and password-reset links. For local testing, also allow `http://localhost:3000/**` under **Redirect URLs**.
 
 Never put a Supabase service-role/secret key in `supabase-config.js`. The browser uses the public key; row-level security protects the data. Keep the Supabase project’s email and URL redirect settings restricted to the domains you use.
 
 ## First use
 
-- Coaches sign in with an emailed link. The first coach creates the club workspace and shares the displayed invite code with other coaches.
+- Coaches create an account with their email and a password, then use those credentials to sign in again. If email confirmation is enabled in Supabase, new users confirm their address once. Existing coaches who previously used email links can choose **Forgot password?** to set a password for the same account.
 - The signed-in app includes a **How to use** page with a step-by-step guide for coaches.
 - Add the club squad from the **Club squad** page, one player per line. A shirt number is optional (`#12 Jamie Lee`).
 - Create a game, open **Players**, select the match squad, and mark the starting players. Start the game when the number of starters matches the selected formation.
