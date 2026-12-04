@@ -2,6 +2,8 @@
 
 A shared soccer match tracker for coaches. Create multiple games from one club squad, keep coaches in sync, and follow player minutes and positions through every substitution.
 
+The match screen is touch-friendly on phones, with thumb-sized bottom navigation, a persistent match action bar, and an easy-to-scroll substitutes list. To make a quick mobile substitution, tap the position first and then tap the player on the bench.
+
 ## Set up the shared app
 
 This is a static web app backed by Supabase. It needs a Supabase project before sign-in or shared data can work.
@@ -9,7 +11,7 @@ This is a static web app backed by Supabase. It needs a Supabase project before 
 1. Create a Supabase project.
 2. In the Supabase SQL Editor, run [`supabase/schema.sql`](./supabase/schema.sql). This creates the tables, coach invite flow, row-level security policies, and Realtime publication.
 3. In **Authentication → Providers**, enable the Email provider and choose whether email confirmation is required for new accounts.
-4. Copy the project URL and its **public anon/publishable key** into [`supabase-config.js`](./supabase-config.js). If you test on localhost but want sign-in links to open the deployed app, set `authRedirectUrl` to the deployed app URL (for example, `https://your-site.example.com/`).
+4. Copy the project URL and its **public anon/publishable key** into [`supabase-config.js`](./supabase-config.js). If you test on localhost but want account confirmations and password-reset links to open the deployed app, set `authRedirectUrl` to the deployed app URL (for example, `https://your-site.example.com/`).
 5. Serve the repository as a static site over HTTP(S) and open it in a browser. The app uses the Supabase JavaScript client from jsDelivr; no build step is required.
 
 In Supabase **Authentication → URL Configuration**, set **Site URL** to your deployed app URL and add that exact URL under **Redirect URLs**. The app sends `authRedirectUrl` when set; otherwise, it uses the current page URL without any old auth tokens. Allow the deployed URL for account confirmation and password-reset links. For local testing, also allow `http://localhost:3000/**` under **Redirect URLs**.

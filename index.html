@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#f5f6f2" />
     <title>Touchline — Soccer sub tracker</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -197,7 +197,7 @@
               </article>
               <article class="panel guide-card">
                 <span class="guide-step">04</span><div class="eyebrow">DURING THE GAME</div><h2>Make a substitution</h2>
-                <p>Select a player from the bench, then tap the position they’ll take. You can also tap a position first, then choose a player. Drag a player onto another position to move or swap them. Tap <strong>Take off</strong>, or drag an active player onto the match squad, to send them to the bench.</p>
+                <p>On a phone, tap the position first, then tap a bench player to send them on. You can also select a bench player first. Drag a player onto another position to move or swap them. Select someone on the pitch and use <strong>Take off</strong> to send them to the bench.</p>
               </article>
               <article class="panel guide-card">
                 <span class="guide-step">05</span><div class="eyebrow">HALF-TIME &amp; FULL-TIME</div><h2>Pause, adjust, resume</h2>
@@ -277,6 +277,12 @@
                 <div class="panel-heading"><div><div class="eyebrow">MATCH LOG</div><h2>Changes</h2></div><span class="heading-count" id="event-count">0</span></div>
                 <div class="event-list" id="event-list"></div>
               </section>
+            </div>
+            <div class="mobile-match-bar" aria-label="Match controls">
+              <button class="mobile-match-action" id="mobile-back" type="button"><span aria-hidden="true">←</span><span>Games</span></button>
+              <button class="mobile-match-action" id="mobile-players" type="button"><span aria-hidden="true">♙</span><span>Players</span></button>
+              <button class="mobile-match-action mobile-takeoff" id="mobile-takeoff" type="button" disabled><span aria-hidden="true">↓</span><span>Take off</span></button>
+              <button class="mobile-match-action mobile-clock" id="mobile-clock" type="button"><span id="mobile-clock-state">▶ Start</span><strong id="mobile-clock-time">45:00</strong></button>
             </div>
           </section>
         </div>
