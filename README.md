@@ -36,7 +36,7 @@ Never put a Supabase service-role/secret key in `supabase-config.js`. The browse
 
 ## Match tracking
 
-- Choose 1–120 minutes per half and 1–4 halves. The shared clock counts down, pauses at half-time, and can be resumed for the next half. At the final whistle, the game ends and match changes lock.
+- Choose 1–120 scheduled minutes per half and 1–4 halves. The shared clock counts up and continues past the scheduled half and match lengths. Coaches can pause and resume it manually, and use **End game** to stop the match and lock changes.
 - Formations include 4-4-2, 4-3-3, 4-2-3-1, 3-5-2, and 3-4-3. Formation numbers count outfield players only, from defence to attack: `2-2-1` means two defenders, two midfielders, and one attacker. A separate goalkeeper is added automatically, so that example requires six starters total. Custom formations work the same way, e.g. `2-3-1` for seven-a-side.
 - During setup, tap an empty pitch **+** and then a match-squad player to place them as a starter; tap a player first and then an empty position to do the same. Use **Players** to add anyone missing from the match squad. During a live game, tap a position and then a bench player, or select a player first and tap a position. Drag-and-drop is supported on desktop; tap-to-select is the reliable option on touch screens. Moving onto an occupied position swaps players. Use **Take off** or drop an active player onto the match squad to put them on the bench.
 - Player stats include time on the pitch, time on the bench, and playing time by position. The least-played players sort to the top; the match log keeps the 12 latest events.
