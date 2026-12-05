@@ -128,7 +128,9 @@ h1 { margin: 7px 0 4px; font-size: 27px; line-height: 1.2; }
 .game-card-result { display: flex; flex: 0 0 auto; align-items: center; gap: 12px; }
 .game-card-score { color: #35473a; font-family: "Space Grotesk", sans-serif; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .game-card-score > span { padding: 0 2px; color: #a2aaa3; font-weight: 400; }
+.game-card-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 7px; }
 .open-game { min-height: 30px; padding: 0 9px; font-size: 9px; }
+.delete-game-card { min-height: 30px; padding: 0 9px; color: #a15e54; font-size: 9px; }
 .empty-state { display: grid; min-height: 240px; justify-items: center; align-content: center; padding: 25px; border: 1px dashed #dfe5dd; border-radius: 9px; background: rgb(255 255 255 / 55%); text-align: center; }
 .empty-ball { display: grid; width: 42px; height: 42px; place-items: center; margin-bottom: 12px; border-radius: 12px; background: #edf4ec; font-size: 19px; }
 .empty-state h3 { margin: 0 0 5px; font-size: 15px; }
@@ -397,16 +399,17 @@ tbody tr:last-child td { border-bottom: 0; }
   .games-toolbar p { font-size: 12px; }
   .search-wrap { width: 145px; height: 40px; font-size: 20px; }
   .search-wrap input { font-size: 12px; }
-  .game-card { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; grid-template-areas: "mark main main" "result result action"; gap: 8px 10px; padding: 13px; }
-  .game-card-mark { grid-area: mark; width: 36px; height: 36px; }
+  .game-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "main main" "result action"; gap: 8px 10px; padding: 13px; }
+  .game-card-mark { display: none; }
   .game-card-main { grid-area: main; width: auto; }
   .game-card-title { font-size: 14px; }
   .game-card-meta { flex-wrap: nowrap; gap: 4px 10px; font-size: 10px; line-height: 1.5; }
   .game-card-result { grid-area: result; min-height: 38px; gap: 12px; margin-left: 0; }
   .game-status { min-width: 0; min-height: 0; margin-left: 0; font-size: 11px; }
   .game-card-score { font-size: 17px; }
-  .open-game { grid-area: action; margin-left: 0; }
-  .open-game { min-height: 38px; padding: 0 11px; font-size: 11px; }
+  .game-card-actions { grid-area: action; gap: 5px; }
+  .open-game { min-height: 38px; padding: 0 10px; font-size: 11px; }
+  .delete-game-card { min-height: 38px; padding: 0 9px; font-size: 11px; }
   .empty-state { min-height: 230px; padding: 22px 15px; }
   .empty-state h3 { font-size: 18px; }
   .empty-state p { font-size: 13px; line-height: 1.5; }
