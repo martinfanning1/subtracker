@@ -215,7 +215,9 @@ set search_path = public, pg_temp
 as $$
 begin
   if tg_op = 'DELETE' and old.has_played then
-    raise exception 'A player who has played cannot be removed from the match.';
+    if current_setting('touchline.deleting_game', true) is distinct from old.game_id::text then
+      raise exception 'A player who has played cannot be removed from the match.';
+    end if;
   end if;
   if tg_op = 'UPDATE' and old.has_played and not new.has_played then
     raise exception 'A player who has played cannot be marked as unused.';
@@ -224,6 +226,33 @@ begin
     return old;
   end if;
   return new;
+end;
+$$;
+
+create or replace function public.delete_game(target_game_id uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  target_game public.games;
+begin
+  if auth.uid() is null or not public.is_game_member(target_game_id) then
+    raise exception 'You are not a coach in this game’s club.';
+  end if;
+
+  select * into target_game
+  from public.games
+  where id = target_game_id
+  for update;
+  if target_game.id is null then
+    return false;
+  end if;
+
+  perform set_config('touchline.deleting_game', target_game_id::text, true);
+  delete from public.games where id = target_game_id;
+  return found;
 end;
 $$;
 
@@ -616,6 +645,7 @@ revoke all on function public.pause_game_half(uuid, integer) from public;
 revoke all on function public.finish_game(uuid, integer, text) from public;
 revoke all on function public.record_goal(uuid, text, uuid, integer) from public;
 revoke all on function public.undo_latest_goal(uuid) from public;
+revoke all on function public.delete_game(uuid) from public;
 grant execute on function public.create_club(text) to authenticated;
 grant execute on function public.join_club_by_code(text) to authenticated;
 grant execute on function public.start_game(uuid, jsonb) to authenticated;
@@ -623,13 +653,16 @@ grant execute on function public.pause_game_half(uuid, integer) to authenticated
 grant execute on function public.finish_game(uuid, integer, text) to authenticated;
 grant execute on function public.record_goal(uuid, text, uuid, integer) to authenticated;
 grant execute on function public.undo_latest_goal(uuid) to authenticated;
+grant execute on function public.delete_game(uuid) to authenticated;
 grant execute on function public.is_club_member(uuid) to authenticated;
 grant execute on function public.is_game_member(uuid) to authenticated;
 grant execute on function public.can_add_game_player(uuid, uuid) to authenticated;
 
 grant usage on schema public to authenticated;
 grant select on public.clubs, public.club_members to authenticated;
-grant select, insert, update, delete on public.players, public.games, public.game_players to authenticated;
+grant select, insert, update, delete on public.players, public.game_players to authenticated;
+grant select, insert, update on public.games to authenticated;
+revoke delete on public.games from authenticated;
 grant select, insert on public.game_events to authenticated;
 
 alter table public.clubs enable row level security;

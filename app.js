@@ -175,7 +175,10 @@ if (!client) {
           <span class="game-status game-status-${esc(game.status)}"><span></span>${gameStatusLabel(game)}</span>
           ${game.status === "setup" ? "" : `<span class="game-card-score" aria-label="Score ${game.club_score ?? 0} to ${game.opponent_score ?? 0}">${game.club_score ?? 0} <span>–</span> ${game.opponent_score ?? 0}</span>`}
         </div>
-        <button class="button button-secondary open-game" type="button" data-open-game="${esc(game.id)}">Open game <span>→</span></button>
+        <div class="game-card-actions">
+          <button class="button button-secondary open-game" type="button" data-open-game="${esc(game.id)}">Open game <span>→</span></button>
+          <button class="button button-quiet delete-game-card" type="button" data-delete-game="${esc(game.id)}" aria-label="Delete ${esc(game.name)}" title="Delete game">Delete</button>
+        </div>
       </article>`).join("") : `
       <div class="empty-state"><span class="empty-ball">⚽</span><h3>${search ? "No games match that search" : "Your first game starts here"}</h3><p>${search ? "Try another name." : "Create a game, choose your players, and keep every coach up to date."}</p>${search ? "" : '<button class="button button-primary" type="button" data-create-game>+ Create a game</button>'}</div>`;
   }
@@ -857,15 +860,25 @@ if (!client) {
     toast("Latest goal removed and score corrected.");
   }
 
-  async function closeGame() {
-    if (!window.confirm("Delete this game and its match history for all coaches? This cannot be undone.")) return;
-    const gameId = state.game.id;
-    await query(client.from("games").delete().eq("id", gameId));
-    if (state.gameChannel) client.removeChannel(state.gameChannel);
-    state.gameChannel = null;
-    state.game = null;
-    await loadGames();
-    setView("games");
+  async function deleteGame(gameId) {
+    const game = state.games.find((item) => item.id === gameId) || state.game;
+    const gameName = game?.id === gameId ? game.name : "this game";
+    if (!window.confirm(`Delete "${gameName}" and its match history for all coaches? This cannot be undone.`)) return;
+    const deleted = await query(client.rpc("delete_game", { target_game_id: gameId }));
+    if (!deleted) {
+      await loadGames();
+      throw new Error("This game has already been deleted.");
+    }
+    if (state.game?.id === gameId) {
+      if (state.gameChannel) client.removeChannel(state.gameChannel);
+      state.gameChannel = null;
+      state.game = null;
+      state.matchPlayers = [];
+      state.events = [];
+      setView("games");
+    } else {
+      await loadGames();
+    }
     toast("Game deleted.");
   }
 
@@ -1168,7 +1181,6 @@ if (!client) {
     const button = event.target.closest("[data-goal-scorer]");
     if (button) action(() => recordGoal("club", button.dataset.goalScorer));
   });
-  byId("delete-game").addEventListener("click", () => action(closeGame));
   byId("back-to-games").addEventListener("click", () => setView("games"));
   byId("apply-formation").addEventListener("click", () => action(applyFormation));
   byId("stats-table").closest("table").querySelector("thead").addEventListener("click", (event) => {
@@ -1185,7 +1197,9 @@ if (!client) {
   });
   byId("game-list").addEventListener("click", (event) => {
     const open = event.target.closest("[data-open-game]");
+    const remove = event.target.closest("[data-delete-game]");
     if (open) action(() => openGame(open.dataset.openGame));
+    if (remove) action(() => deleteGame(remove.dataset.deleteGame));
     if (event.target.closest("[data-create-game]")) byId("create-game-dialog").showModal();
   });
   document.querySelector(".match-squad-panel").addEventListener("dragover", (event) => {
