@@ -166,7 +166,10 @@ if (!client) {
       <article class="game-card" data-game-id="${esc(game.id)}">
         <div class="game-card-mark"><span>⚽</span></div>
         <div class="game-card-main"><div class="game-card-title">${esc(game.name)}</div><div class="game-card-meta">${esc(game.half_minutes)} min halves <span>·</span> ${esc(game.halves)} ${game.halves === 1 ? "half" : "halves"} <span>·</span> ${new Date(game.created_at).toLocaleDateString()}</div></div>
-        <span class="game-status game-status-${esc(game.status)}"><span></span>${gameStatusLabel(game)}</span>
+        <div class="game-card-result">
+          <span class="game-status game-status-${esc(game.status)}"><span></span>${gameStatusLabel(game)}</span>
+          ${game.status === "setup" ? "" : `<span class="game-card-score" aria-label="Score ${game.club_score ?? 0} to ${game.opponent_score ?? 0}">${game.club_score ?? 0} <span>–</span> ${game.opponent_score ?? 0}</span>`}
+        </div>
         <button class="button button-secondary open-game" type="button" data-open-game="${esc(game.id)}">Open game <span>→</span></button>
       </article>`).join("") : `
       <div class="empty-state"><span class="empty-ball">⚽</span><h3>${search ? "No games match that search" : "Your first game starts here"}</h3><p>${search ? "Try another name." : "Create a game, choose your players, and keep every coach up to date."}</p>${search ? "" : '<button class="button button-primary" type="button" data-create-game>+ Create a game</button>'}</div>`;
@@ -611,7 +614,7 @@ if (!client) {
 
   function eventLabel(kind, details) {
     if (kind === "substitution") return "Substitution";
-    if (kind === "goal") return details.team === "club" ? "Touchline goal" : "Opposition goal";
+    if (kind === "goal") return details.team === "club" ? `${state.club.name} Goal` : "Opposition goal";
     if (kind === "position") return "Position change";
     if (kind === "formation") return "Formation change";
     if (kind === "kickoff") return "Kick-off";
@@ -867,7 +870,15 @@ if (!client) {
       toast("Start the game before recording goals.", true);
       return;
     }
-    const playersOnPitch = state.matchPlayers.filter((entry) => entry.status === "on");
+    const rowOrder = { goalkeeper: 0, defence: 1, midfield: 2, attacking: 3, forwards: 4 };
+    const slotOrder = new Map(
+      gameSlots().sort((a, b) => rowOrder[a.row] - rowOrder[b.row] || a.key.localeCompare(b.key, undefined, { numeric: true }))
+        .map((slot, index) => [slot.key, index]),
+    );
+    const playersOnPitch = state.matchPlayers
+      .filter((entry) => entry.status === "on")
+      .sort((a, b) => (slotOrder.get(a.slot_key) ?? Number.MAX_SAFE_INTEGER)
+        - (slotOrder.get(b.slot_key) ?? Number.MAX_SAFE_INTEGER));
     byId("goal-scorer-list").innerHTML = playersOnPitch.length
       ? playersOnPitch.map((entry) => `
         <button class="goal-scorer-option" type="button" data-goal-scorer="${esc(entry.player_id)}">

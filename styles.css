@@ -125,6 +125,9 @@ h1 { margin: 7px 0 4px; font-size: 27px; line-height: 1.2; }
 .game-status-live > span { background: #64a66c; }
 .game-status-ended { color: #858e87; }
 .game-status-ended > span { background: #aab1ab; }
+.game-card-result { display: flex; flex: 0 0 auto; align-items: center; gap: 12px; }
+.game-card-score { color: #35473a; font-family: "Space Grotesk", sans-serif; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.game-card-score > span { padding: 0 2px; color: #a2aaa3; font-weight: 400; }
 .open-game { min-height: 30px; padding: 0 9px; font-size: 9px; }
 .empty-state { display: grid; min-height: 240px; justify-items: center; align-content: center; padding: 25px; border: 1px dashed #dfe5dd; border-radius: 9px; background: rgb(255 255 255 / 55%); text-align: center; }
 .empty-ball { display: grid; width: 42px; height: 42px; place-items: center; margin-bottom: 12px; border-radius: 12px; background: #edf4ec; font-size: 19px; }
@@ -402,7 +405,9 @@ tbody tr:last-child td { border-bottom: 0; }
   .game-card-main { width: calc(100% - 48px); flex: 1; }
   .game-card-title { font-size: 14px; }
   .game-card-meta { font-size: 11px; line-height: 1.5; }
-  .game-status { margin-left: 46px; font-size: 11px; }
+  .game-card-result { min-height: 38px; gap: 12px; margin-left: 46px; }
+  .game-status { min-width: 0; min-height: 0; margin-left: 0; font-size: 11px; }
+  .game-card-score { font-size: 17px; }
   .open-game { margin-left: auto; }
   .open-game { min-height: 38px; padding: 0 11px; font-size: 11px; }
   .empty-state { min-height: 230px; padding: 22px 15px; }
