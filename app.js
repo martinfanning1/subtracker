@@ -26,6 +26,7 @@ if (!client) {
     selectedPlayerId: "",
     selectedSlotKey: "",
     draggedPlayerId: "",
+    statsSort: { key: "played", direction: "asc" },
     gameChannel: null,
     clubChannel: null,
     gameReloadTimer: 0,
@@ -223,11 +224,6 @@ if (!client) {
   function formatClock(seconds) {
     const safeSeconds = Math.max(0, Math.floor(seconds));
     return `${Math.floor(safeSeconds / 60)}:${String(safeSeconds % 60).padStart(2, "0")}`;
-  }
-
-  function formatStat(seconds) {
-    const minutes = Math.floor(Math.max(0, seconds) / 60);
-    return `${minutes}m`;
   }
 
   function gameSlots(formation = state.game?.formation || "4-3-3") {
@@ -530,7 +526,7 @@ if (!client) {
       const played = playedSeconds(entry, elapsed);
       return `<button class="match-player-card${entry.player_id === state.selectedPlayerId ? " selected" : ""}" type="button" data-match-player="${esc(entry.player_id)}" draggable="${state.game.status !== "ended"}">
         <span class="bench-number">${esc(entry.player?.jersey_number || "–")}</span>
-        <span class="match-player-info"><strong>${esc(entry.player?.name || "Player")}</strong><span>${entry.has_played ? "Subbed off" : entry.is_starter ? "Starting" : "Bench"} · ${formatStat(played)} played</span></span>
+        <span class="match-player-info"><strong>${esc(entry.player?.name || "Player")}</strong><span>${entry.has_played ? "Subbed off" : entry.is_starter ? "Starting" : "Bench"} · ${formatClock(played)} played</span></span>
         <span class="player-status-mini">${entry.has_played ? "Played" : "Bench"}</span>
       </button>`;
     }).join("") : `<div class="bench-empty">${state.game.status === "setup" ? "Add your substitutes using Players." : "No substitutes on the bench."}</div>`;
@@ -558,21 +554,43 @@ if (!client) {
   }
 
   function renderStats(elapsed) {
-    const sorted = [...state.matchPlayers].sort((a, b) => playedSeconds(a, elapsed) - playedSeconds(b, elapsed));
+    const statusLabel = (entry) => entry.status === "on" ? "On pitch" : entry.has_played ? "Subbed off" : "Unused";
+    const sorted = [...state.matchPlayers].sort((a, b) => {
+      const direction = state.statsSort.direction === "asc" ? 1 : -1;
+      const comparison = state.statsSort.key === "status"
+        ? statusLabel(a).localeCompare(statusLabel(b))
+        : playedSeconds(a, elapsed) - playedSeconds(b, elapsed);
+      return comparison * direction || (a.player?.name || "").localeCompare(b.player?.name || "");
+    });
     const maxPlayed = Math.max(0, ...sorted.map((entry) => playedSeconds(entry, elapsed)));
+    byId("sort-status-header").setAttribute("aria-sort", state.statsSort.key === "status" ? (state.statsSort.direction === "asc" ? "ascending" : "descending") : "none");
+    byId("sort-played-header").setAttribute("aria-sort", state.statsSort.key === "played" ? (state.statsSort.direction === "asc" ? "ascending" : "descending") : "none");
+    byId("sort-status-button").setAttribute("aria-label", `Sort by status ${state.statsSort.key === "status" && state.statsSort.direction === "asc" ? "descending" : "ascending"}`);
+    byId("sort-played-button").setAttribute("aria-label", `Sort by time played ${state.statsSort.key === "played" && state.statsSort.direction === "asc" ? "descending" : "ascending"}`);
+    byId("sort-status-indicator").textContent = state.statsSort.key === "status" ? (state.statsSort.direction === "asc" ? "↑" : "↓") : "↕";
+    byId("sort-played-indicator").textContent = state.statsSort.key === "played" ? (state.statsSort.direction === "asc" ? "↑" : "↓") : "↕";
     byId("stats-table").innerHTML = sorted.length ? sorted.map((entry) => {
       const seconds = playedSeconds(entry, elapsed);
       const positions = elapsedByPosition(entry, elapsed);
       const positionText = Object.entries(positions).filter(([, value]) => value > 0).sort((a, b) => b[1] - a[1])
-        .map(([position, value]) => `${esc(position)} ${formatStat(value)}`).join(" · ") || "—";
-      const status = entry.status === "on" ? "On pitch" : entry.has_played ? "Subbed off" : "Unused";
+        .map(([position, value]) => `${esc(position)} ${formatClock(value)}`).join(" · ") || "—";
+      const status = statusLabel(entry);
       return `<tr class="${entry.has_played && seconds < maxPlayed ? "low-minutes" : ""}">
         <td><span class="table-player"><span class="table-jersey">${esc(entry.player?.jersey_number || "–")}</span>${esc(entry.player?.name || "Player")}</span></td>
         <td><span class="status-text status-${entry.status}">${status}</span></td>
-        <td>${formatStat(seconds)}${entry.has_played && seconds < maxPlayed ? '<span class="low-flag">LOW</span>' : ""}</td>
-        <td>${formatStat(benchSeconds(entry, elapsed))}</td><td class="position-stats">${positionText}</td>
+        <td>${formatClock(seconds)}${entry.has_played && seconds < maxPlayed ? '<span class="low-flag">LOW</span>' : ""}</td>
+        <td>${formatClock(benchSeconds(entry, elapsed))}</td><td class="position-stats">${positionText}</td>
       </tr>`;
     }).join("") : '<tr><td class="table-empty" colspan="5">Choose players from the club squad to get started.</td></tr>';
+  }
+
+  function sortStats(key) {
+    if (state.statsSort.key === key) {
+      state.statsSort.direction = state.statsSort.direction === "asc" ? "desc" : "asc";
+    } else {
+      state.statsSort = { key, direction: "asc" };
+    }
+    if (state.game) renderStats(currentElapsed());
   }
 
   function renderEvents() {
@@ -1171,6 +1189,10 @@ if (!client) {
   byId("delete-game").addEventListener("click", () => action(closeGame));
   byId("back-to-games").addEventListener("click", () => setView("games"));
   byId("apply-formation").addEventListener("click", () => action(applyFormation));
+  byId("stats-table").closest("table").querySelector("thead").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-sort-stats]");
+    if (button) sortStats(button.dataset.sortStats);
+  });
   byId("half-minutes").addEventListener("change", () => action(updateMatchLength));
   byId("half-count").addEventListener("change", () => action(updateMatchLength));
   byId("roster-list").addEventListener("click", (event) => {
