@@ -50,7 +50,7 @@ input, select, textarea { min-width: 0; border: 1px solid #e2e8e1; border-radius
 .button-quiet:hover:not(:disabled) { background: #f8faf7; }
 .full-button { width: 100%; margin-top: 8px; }
 .form-message { min-height: 17px; margin: 11px 0 0; color: var(--green); font-size: 11px; }
-.auth-links { display: flex; justify-content: space-between; gap: 12px; margin-top: 15px; }
+.auth-links { display: flex; justify-content: flex-start; gap: 12px; margin-top: 15px; }
 .auth-links-start { justify-content: flex-start; }
 .auth-footnote { margin: 10px 0 0; color: #929b94; font-size: 10px; text-align: center; }
 .onboarding-card { width: min(500px, 100%); }

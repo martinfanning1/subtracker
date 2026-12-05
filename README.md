@@ -10,17 +10,25 @@ This is a static web app backed by Supabase. It needs a Supabase project before 
 
 1. Create a Supabase project.
 2. In the Supabase SQL Editor, run [`supabase/schema.sql`](./supabase/schema.sql). This creates the tables, coach invite flow, row-level security policies, and Realtime publication.
-3. In **Authentication → Providers**, enable the Email provider and choose whether email confirmation is required for new accounts.
-4. Copy the project URL and its **public anon/publishable key** into [`supabase-config.js`](./supabase-config.js). If you test on localhost but want account confirmations and password-reset links to open the deployed app, set `authRedirectUrl` to the deployed app URL (for example, `https://your-site.example.com/`).
+3. In **Authentication → Providers**, enable the Email provider. In **Authentication → Settings → User Signups**, turn off **Allow new users to sign up** so only accounts you create in the dashboard can access the app.
+4. Copy the project URL and its **public anon/publishable key** into [`supabase-config.js`](./supabase-config.js). If you test on localhost but want password-reset links to open the deployed app, set `authRedirectUrl` to the deployed app URL (for example, `https://your-site.example.com/`).
 5. Serve the repository as a static site over HTTP(S) and open it in a browser. The app uses the Supabase JavaScript client from jsDelivr; no build step is required.
 
-In Supabase **Authentication → URL Configuration**, set **Site URL** to your deployed app URL and add that exact URL under **Redirect URLs**. The app sends `authRedirectUrl` when set; otherwise, it uses the current page URL without any old auth tokens. Allow the deployed URL for account confirmation and password-reset links. For local testing, also allow `http://localhost:3000/**` under **Redirect URLs**.
+In Supabase **Authentication → URL Configuration**, set **Site URL** to your deployed app URL and add that exact URL under **Redirect URLs**. The app sends `authRedirectUrl` when set; otherwise, it uses the current page URL without any old auth tokens. Allow the deployed URL for password-reset links. For local testing, also allow `http://localhost:3000/**` under **Redirect URLs**.
+
+## Create coach accounts
+
+Public account creation is disabled in the app and should also be disabled in Supabase as described above. To add a coach, open **Authentication → Users** in the Supabase Dashboard and create a user with that coach's individual email address and an initial password. Ensure the account is confirmed before sharing the credentials. Do not send coaches a shared login.
+
+Give each coach their login details privately. They can sign in directly; no signup or confirmation email is needed for accounts you create and confirm in the dashboard. Password recovery still sends an email and may be limited by Supabase's default SMTP rate and recipient restrictions. If a coach cannot receive that email, an admin will need to help them regain access through the Supabase Dashboard.
+
+For an existing unconfirmed account, confirm that same user in **Authentication → Users** rather than deleting and recreating it; its existing club membership is tied to that user ID.
 
 Never put a Supabase service-role/secret key in `supabase-config.js`. The browser uses the public key; row-level security protects the data. Keep the Supabase project’s email and URL redirect settings restricted to the domains you use.
 
 ## First use
 
-- Coaches create an account with their email and a password, then use those credentials to sign in again. If email confirmation is enabled in Supabase, new users confirm their address once. Existing coaches who previously used email links can choose **Forgot password?** to set a password for the same account.
+- The first coach signs in with an admin-provisioned account and creates the club workspace. Other coaches sign in with their own provisioned accounts and join using the club invite code.
 - The signed-in app includes a **How to use** page with a step-by-step guide for coaches.
 - Add the club squad from the **Club squad** page, one player per line. A shirt number is optional (`#12 Jamie Lee`).
 - Create a game, open **Players**, select the match squad, and mark the starting players. Start the game when the number of starters matches the selected formation.

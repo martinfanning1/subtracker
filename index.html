@@ -29,8 +29,8 @@
         <a class="brand" href="#"><span class="brand-mark">T</span><span>touchline<span class="brand-period">.</span></span></a>
         <div class="eyebrow">YOUR TEAM, IN SYNC</div>
         <div id="login-panel">
-          <h1>Welcome back.</h1>
-          <p class="muted">Sign in with your email and password to open your coaches’ workspace.</p>
+          <h1>Coach sign in.</h1>
+          <p class="muted">Your club admin provides your individual email login and initial password.</p>
           <form id="sign-in-form">
             <label for="sign-in-email">Email address</label>
             <input id="sign-in-email" name="email" type="email" autocomplete="username" placeholder="coach@example.com" required />
@@ -38,25 +38,11 @@
             <input id="sign-in-password" name="password" type="password" autocomplete="current-password" placeholder="Your password" required />
             <button class="button button-primary full-button" type="submit">Sign in <span>→</span></button>
           </form>
-          <div class="auth-links"><button class="text-button" type="button" data-auth-panel="forgot-panel">Forgot password?</button><button class="text-button" type="button" data-auth-panel="signup-panel">Create account</button></div>
-        </div>
-        <div id="signup-panel" hidden>
-          <h1>Create your account.</h1>
-          <p class="muted">Choose a password once, then use it whenever you come back.</p>
-          <form id="sign-up-form">
-            <label for="sign-up-email">Email address</label>
-            <input id="sign-up-email" name="email" type="email" autocomplete="email" placeholder="coach@example.com" required />
-            <label for="sign-up-password">Password</label>
-            <input id="sign-up-password" name="password" type="password" autocomplete="new-password" minlength="8" placeholder="At least 8 characters" required />
-            <label for="sign-up-confirm">Confirm password</label>
-            <input id="sign-up-confirm" name="confirm-password" type="password" autocomplete="new-password" minlength="8" placeholder="Type your password again" required />
-            <button class="button button-primary full-button" type="submit">Create account <span>→</span></button>
-          </form>
-          <div class="auth-links auth-links-start"><button class="text-button" type="button" data-auth-panel="login-panel">Already have an account? Sign in</button></div>
+          <div class="auth-links auth-links-start"><button class="text-button" type="button" data-auth-panel="forgot-panel">Forgot password?</button></div>
         </div>
         <div id="forgot-panel" hidden>
           <h1>Reset your password.</h1>
-          <p class="muted">We’ll email you a secure link to choose a new password.</p>
+          <p class="muted">We’ll email you a secure link to choose a new password. If it doesn’t arrive, contact your club admin.</p>
           <form id="password-reset-request-form">
             <label for="reset-email">Email address</label>
             <input id="reset-email" name="email" type="email" autocomplete="email" placeholder="coach@example.com" required />
@@ -65,7 +51,7 @@
           <div class="auth-links auth-links-start"><button class="text-button" type="button" data-auth-panel="login-panel">← Back to sign in</button></div>
         </div>
         <p class="form-message" id="auth-message" aria-live="polite"></p>
-        <p class="auth-footnote">Signing in for a club? Create your account, then join with the coach invite code.</p>
+        <p class="auth-footnote">Need an account or a new password? Contact your club admin. Password recovery by email depends on your club’s email delivery settings.</p>
       </section>
     </main>
 
@@ -177,9 +163,9 @@
 
           <section id="help-view" class="view" hidden>
             <div class="page-heading">
-              <div><div class="eyebrow"><span class="eyebrow-line"></span> COACH QUICK GUIDE</div><h1>How to use Touchline</h1><p class="page-subtitle">Create an account with your email and password, then follow this match-day workflow to manage your squad and substitutions.</p></div>
+              <div><div class="eyebrow"><span class="eyebrow-line"></span> COACH QUICK GUIDE</div><h1>How to use Touchline</h1><p class="page-subtitle">Sign in with the individual email and password provided by your club admin, then follow this match-day workflow.</p></div>
             </div>
-            <div class="guide-callout"><span class="guide-callout-icon">i</span><p><strong>First time here?</strong> Create an account with a password, confirm your email if prompted, then create your club workspace. Add your players from <button class="inline-guide-link" type="button" data-guide-view="squad">Club squad</button> and share the invite code with your coaches.</p></div>
+            <div class="guide-callout"><span class="guide-callout-icon">i</span><p><strong>First time here?</strong> Ask your club admin for your individual account and initial password. The first coach to sign in can create the club workspace; other coaches join with its invite code. Add players from <button class="inline-guide-link" type="button" data-guide-view="squad">Club squad</button>.</p></div>
             <div class="guide-grid">
               <article class="panel guide-card">
                 <span class="guide-step">01</span><div class="eyebrow">BEFORE MATCH DAY</div><h2>Build your club squad</h2>
