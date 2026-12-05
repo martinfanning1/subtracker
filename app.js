@@ -31,8 +31,6 @@ if (!client) {
     clubChannel: null,
     gameReloadTimer: 0,
     toastTimer: 0,
-    completedBoundary: "",
-    audioContext: null,
   };
 
   const byId = (id) => document.getElementById(id);
@@ -165,7 +163,14 @@ if (!client) {
     byId("game-list").innerHTML = games.length ? games.map((game) => `
       <article class="game-card" data-game-id="${esc(game.id)}">
         <div class="game-card-mark"><span>⚽</span></div>
-        <div class="game-card-main"><div class="game-card-title">${esc(game.name)}</div><div class="game-card-meta">${esc(game.half_minutes)} min halves <span>·</span> ${esc(game.halves)} ${game.halves === 1 ? "half" : "halves"} <span>·</span> ${new Date(game.created_at).toLocaleDateString()}</div></div>
+        <div class="game-card-main">
+          <div class="game-card-title">${esc(game.name)}</div>
+          <div class="game-card-meta">
+            <span>${esc(game.half_minutes)} min per half</span>
+            <span>${esc(game.halves)} ${game.halves === 1 ? "half" : "halves"}</span>
+            <span>${new Date(game.created_at).toLocaleDateString()}</span>
+          </div>
+        </div>
         <div class="game-card-result">
           <span class="game-status game-status-${esc(game.status)}"><span></span>${gameStatusLabel(game)}</span>
           ${game.status === "setup" ? "" : `<span class="game-card-score" aria-label="Score ${game.club_score ?? 0} to ${game.opponent_score ?? 0}">${game.club_score ?? 0} <span>–</span> ${game.opponent_score ?? 0}</span>`}
@@ -217,7 +222,7 @@ if (!client) {
     const runningSeconds = game.clock_started_at
       ? Math.max(0, Math.floor((Date.now() - new Date(game.clock_started_at).getTime()) / 1000))
       : 0;
-    return Math.min(game.half_minutes * game.halves * 60, game.elapsed_seconds + runningSeconds);
+    return game.elapsed_seconds + runningSeconds;
   }
 
   function halfSeconds(game = state.game) {
@@ -274,13 +279,11 @@ if (!client) {
     const game = state.game;
     if (!game) return;
     const elapsed = currentElapsed(game);
-    const periodLength = halfSeconds(game);
-    const halfEnd = Math.min(periodLength * game.current_half, periodLength * game.halves);
-    const remaining = Math.max(0, halfEnd - elapsed);
-    const halftime = game.status === "live" && !game.clock_started_at && elapsed >= periodLength * game.current_half && game.current_half < game.halves;
     const running = game.status === "live" && Boolean(game.clock_started_at);
+    const scheduledDuration = game.half_minutes * game.halves * 60;
+    const displayedHalf = Math.min(game.halves, Math.floor(elapsed / halfSeconds(game)) + 1);
+    const extraTime = elapsed > scheduledDuration;
 
-    byId("match-card").classList.toggle("halftime", halftime);
     byId("game-title").textContent = game.name;
     byId("game-subtitle").textContent = `${game.half_minutes} minute halves · ${game.halves} ${game.halves === 1 ? "half" : "halves"} · ${state.club.name}`;
     byId("game-eyebrow").textContent = game.status === "ended" ? "FINAL WHISTLE" : game.status === "live" ? "MATCH IN PROGRESS" : "MATCH SETUP";
@@ -290,11 +293,11 @@ if (!client) {
       ? "Full time"
       : game.status === "setup"
         ? `${state.matchPlayers.filter((entry) => entry.is_starter).length} of ${gameSlots(game.formation).length} starters (${gameSlots(game.formation).length - 1} outfield + GK)`
-        : halftime ? "Half-time — make your changes" : `Half ${game.current_half} of ${game.halves}`;
-    byId("clock-kicker").textContent = remaining === 0 && game.status === "ended" ? "FULL TIME" : "TIME LEFT THIS HALF";
-    byId("clock-countdown").textContent = formatClock(remaining);
-    byId("played-time").textContent = formatClock(elapsed);
-    byId("match-time-left").textContent = formatClock(Math.max(0, game.half_minutes * game.halves * 60 - elapsed));
+        : `Half ${displayedHalf} of ${game.halves}${extraTime ? " · Extra time" : ""}`;
+    byId("clock-kicker").textContent = game.status === "ended" ? "FINAL TIME" : "TIME ELAPSED";
+    byId("clock-elapsed").textContent = formatClock(elapsed);
+    byId("scheduled-duration").textContent = formatClock(scheduledDuration);
+    byId("scheduled-halves").textContent = `${game.halves} ${game.halves === 1 ? "half" : "halves"}`;
     byId("club-score").textContent = game.club_score ?? 0;
     byId("opponent-score").textContent = game.opponent_score ?? 0;
     byId("club-score-label").textContent = state.club.name;
@@ -309,11 +312,11 @@ if (!client) {
     byId("game-clock-action").disabled = game.status === "setup" && !canKickOff();
     byId("game-clock-action").innerHTML = game.status === "setup"
       ? `Start game <span>→</span>`
-      : running ? `Pause clock <span>Ⅱ</span>` : halftime ? `Start ${ordinal(game.current_half + 1)} half <span>→</span>` : `Resume clock <span>→</span>`;
+      : running ? `Pause clock <span>Ⅱ</span>` : `Resume clock <span>→</span>`;
     byId("mobile-clock-state").textContent = game.status === "setup"
       ? "▶ Start"
-      : game.status === "ended" ? "Full time" : running ? "Ⅱ Pause" : halftime ? `▶ ${ordinal(game.current_half + 1)} half` : "▶ Resume";
-    byId("mobile-clock-time").textContent = formatClock(remaining);
+      : game.status === "ended" ? "Full time" : running ? "Ⅱ Pause" : "▶ Resume";
+    byId("mobile-clock-time").textContent = formatClock(elapsed);
     byId("mobile-clock").disabled = game.status === "ended" || (game.status === "setup" && !canKickOff());
     byId("mobile-clock").hidden = game.status === "ended";
     byId("mobile-takeoff").disabled = game.status !== "live" || !state.matchPlayers.some((entry) => entry.player_id === state.selectedPlayerId && entry.status === "on");
@@ -357,11 +360,6 @@ if (!client) {
     renderMatchBench(elapsed);
     renderStats(elapsed);
     renderEvents();
-    if (running) checkHalfBoundary(elapsed);
-  }
-
-  function ordinal(value) {
-    return ({ 1: "1st", 2: "2nd", 3: "3rd", 4: "4th" })[value] || `${value}th`;
   }
 
   function canKickOff() {
@@ -444,15 +442,6 @@ if (!client) {
         move.catch(showError);
       });
       position.append(button);
-      if (entry && !setup && game.status !== "ended") {
-        const takeOff = document.createElement("button");
-        takeOff.type = "button";
-        takeOff.className = "take-off-button";
-        takeOff.textContent = "Take off";
-        takeOff.setAttribute("aria-label", `Take ${entry.player?.name || "player"} off the pitch`);
-        takeOff.addEventListener("click", () => takePlayerOff(entry.player_id).catch(showError));
-        position.append(takeOff);
-      }
       rows[slot.row].hidden = false;
       rows[slot.row].append(position);
     });
@@ -787,7 +776,6 @@ if (!client) {
       target_game_id: game.id,
       starting_assignments: assignments,
     }));
-    unlockAudio();
     await loadGame(game.id);
   }
 
@@ -804,52 +792,9 @@ if (!client) {
       await loadGame(game.id);
       return;
     }
-    const boundary = game.current_half * halfSeconds(game);
-    const advancing = elapsed >= boundary && game.current_half < game.halves;
-    const patch = {
-      elapsed_seconds: elapsed,
-      current_half: advancing ? game.current_half + 1 : game.current_half,
-      clock_started_at: new Date().toISOString(),
-    };
+    const patch = { elapsed_seconds: elapsed, clock_started_at: new Date().toISOString() };
     await query(client.from("games").update(patch).eq("id", game.id).eq("status", "live"));
-    unlockAudio();
     await loadGame(game.id);
-  }
-
-  async function pauseAtBoundary() {
-    const game = state.game;
-    const boundarySeconds = game.current_half * halfSeconds(game);
-    const token = `${game.id}:${game.current_half}`;
-    if (state.completedBoundary === token) return;
-    state.completedBoundary = token;
-    const finalHalf = game.current_half >= game.halves;
-    const completed = finalHalf
-      ? await query(client.rpc("finish_game", {
-        target_game_id: game.id,
-        final_elapsed_seconds: boundarySeconds,
-        event_label: "Full time",
-      }))
-      : await query(client.rpc("pause_game_half", {
-        target_game_id: game.id,
-        expected_half: game.current_half,
-      }));
-    if (completed) {
-      ringWhistle();
-    } else {
-      state.completedBoundary = "";
-    }
-    await loadGame(game.id);
-  }
-
-  function checkHalfBoundary(elapsed) {
-    const boundary = state.game.current_half * halfSeconds();
-    const token = `${state.game.id}:${state.game.current_half}`;
-    if (elapsed >= boundary && state.completedBoundary !== token) {
-      pauseAtBoundary().catch((error) => {
-        state.completedBoundary = "";
-        showError(error);
-      });
-    }
   }
 
   async function endGame() {
@@ -1162,37 +1107,6 @@ if (!client) {
     }
   }
 
-  function unlockAudio() {
-    if (!state.audioContext) {
-      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-      if (AudioContextClass) state.audioContext = new AudioContextClass();
-    }
-    if (state.audioContext?.state === "suspended") state.audioContext.resume().catch((error) => console.warn("Audio could not be enabled.", error));
-  }
-
-  function ringWhistle() {
-    if ("vibrate" in navigator) navigator.vibrate([130, 110, 130, 110, 260]);
-    try {
-      unlockAudio();
-      if (!state.audioContext) return;
-      const now = state.audioContext.currentTime;
-      [0, 0.28, 0.56].forEach((offset) => {
-        const oscillator = state.audioContext.createOscillator();
-        const gain = state.audioContext.createGain();
-        oscillator.frequency.value = 880;
-        gain.gain.setValueAtTime(0.0001, now + offset);
-        gain.gain.exponentialRampToValueAtTime(0.18, now + offset + 0.025);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.17);
-        oscillator.connect(gain);
-        gain.connect(state.audioContext.destination);
-        oscillator.start(now + offset);
-        oscillator.stop(now + offset + 0.18);
-      });
-    } catch (error) {
-      console.warn("The match-end sound could not be played.", error);
-    }
-  }
-
   document.querySelectorAll(".nav-item").forEach((button) => {
     button.addEventListener("click", () => setView(button.dataset.view));
   });
@@ -1222,7 +1136,6 @@ if (!client) {
   byId("mobile-takeoff").addEventListener("click", () => action(() => takePlayerOff(state.selectedPlayerId)));
   byId("manage-players-form").addEventListener("submit", (event) => { event.preventDefault(); action(() => saveGamePlayers(event)); });
   byId("game-clock-action").addEventListener("click", () => {
-    unlockAudio();
     action(async () => {
       const starting = state.game.status === "setup";
       if (starting) {
@@ -1236,7 +1149,6 @@ if (!client) {
     });
   });
   byId("mobile-clock").addEventListener("click", () => {
-    unlockAudio();
     action(async () => {
       if (state.game.status === "setup") {
         await updateMatchLength();
@@ -1301,10 +1213,6 @@ if (!client) {
   }));
 
   window.setInterval(() => {
-    if (state.game?.status === "live" && state.game.clock_started_at) {
-      const elapsed = currentElapsed();
-      if (elapsed >= state.game.current_half * halfSeconds()) checkHalfBoundary(elapsed);
-    }
     if (state.view === "game" && state.game) renderGame();
   }, 1000);
 

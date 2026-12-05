@@ -36,7 +36,7 @@ create table if not exists public.games (
   half_minutes integer not null default 45 check (half_minutes between 1 and 120),
   halves integer not null default 2 check (halves between 1 and 4),
   current_half integer not null default 1 check (current_half between 1 and 4 and current_half <= halves),
-  elapsed_seconds integer not null default 0 check (elapsed_seconds between 0 and half_minutes * halves * 60),
+  elapsed_seconds integer not null default 0 check (elapsed_seconds >= 0),
   club_score integer not null default 0 check (club_score >= 0),
   opponent_score integer not null default 0 check (opponent_score >= 0),
   clock_started_at timestamptz,
@@ -82,6 +82,8 @@ create table if not exists public.game_events (
 
 alter table public.games add column if not exists club_score integer not null default 0 check (club_score >= 0);
 alter table public.games add column if not exists opponent_score integer not null default 0 check (opponent_score >= 0);
+alter table public.games drop constraint if exists games_elapsed_seconds_check;
+alter table public.games add constraint games_elapsed_seconds_check check (elapsed_seconds >= 0);
 alter table public.game_events drop constraint if exists game_events_kind_check;
 alter table public.game_events add constraint game_events_kind_check
   check (kind in ('substitution', 'position', 'formation', 'kickoff', 'half_time', 'full_time', 'goal'));
@@ -377,9 +379,8 @@ begin
   if target_game.status <> 'live' then
     return false;
   end if;
-  if final_elapsed_seconds < target_game.elapsed_seconds
-    or final_elapsed_seconds > target_game.half_minutes * target_game.halves * 60 then
-    raise exception 'The final match time is outside this game’s clock range.';
+  if final_elapsed_seconds < target_game.elapsed_seconds then
+    raise exception 'The final match time cannot be earlier than the saved game time.';
   end if;
 
   for entry in select * from public.game_players where game_id = target_game_id
@@ -453,8 +454,8 @@ begin
   if target_game.status <> 'live' then
     raise exception 'Goals can only be recorded while the game is live.';
   end if;
-  if goal_elapsed_seconds < 0 or goal_elapsed_seconds > target_game.half_minutes * target_game.halves * 60 then
-    raise exception 'The goal time is outside this game’s clock range.';
+  if goal_elapsed_seconds < 0 then
+    raise exception 'The goal time cannot be negative.';
   end if;
 
   if scoring_team = 'club' then

@@ -192,7 +192,7 @@
               </article>
               <article class="panel guide-card">
                 <span class="guide-step">05</span><div class="eyebrow">HALF-TIME &amp; FULL-TIME</div><h2>Pause, adjust, resume</h2>
-                <p>The clock counts down and pauses itself at half-time. Make your changes, then tap <strong>Start 2nd half</strong> (or the next half). A three-beep alert plays and supported phones vibrate. Use <strong>End game</strong> to stop early; after a game ends, lineup changes are locked.</p>
+                <p>The clock counts up and keeps running through scheduled half-time and match length. Pause it manually when you want to make changes, then resume; use <strong>End game</strong> when the match is over. After a game ends, lineup changes are locked.</p>
               </article>
               <article class="panel guide-card">
                 <span class="guide-step">06</span><div class="eyebrow">TRACK THE GAME</div><h2>Check minutes &amp; match log</h2>
@@ -212,9 +212,9 @@
             <section class="match-card" id="match-card" aria-label="Match time and score">
               <div class="match-context"><span class="game-status-pill" id="game-status-pill">NOT LIVE</span><span id="half-label">Set up your squad</span></div>
               <div class="match-clock">
-                <div class="clock-kicker" id="clock-kicker">TIME LEFT THIS HALF</div>
-                <div class="clock-number" id="clock-countdown">45:00</div>
-                <div class="clock-subline"><span><strong id="played-time">0:00</strong> played</span><span class="clock-separator">·</span><span><strong id="match-time-left">90:00</strong> left in match</span></div>
+                <div class="clock-kicker" id="clock-kicker">TIME ELAPSED</div>
+                <div class="clock-number" id="clock-elapsed">0:00</div>
+                <div class="clock-subline"><span><strong id="scheduled-duration">90:00</strong> scheduled</span><span class="clock-separator">·</span><span id="scheduled-halves">2 halves</span></div>
               </div>
               <div class="match-actions">
                 <label class="half-config" id="half-config">
