@@ -164,7 +164,7 @@ if (!client) {
       <article class="game-card" data-game-id="${esc(game.id)}">
         <div class="game-card-mark"><span>⚽</span></div>
         <div class="game-card-main">
-          <div class="game-card-title">${esc(game.name)}</div>
+          <div class="game-card-title" title="${esc(game.name)}">${esc(game.name)}</div>
           <div class="game-card-meta">
             <span>${esc(game.half_minutes)} min per half</span>
             <span>${esc(game.halves)} ${game.halves === 1 ? "half" : "halves"}</span>
