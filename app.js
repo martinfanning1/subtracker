@@ -1091,6 +1091,7 @@ if (!client) {
     if (playerId) takePlayerOff(playerId).catch(showError);
   });
   byId("sign-out").addEventListener("click", () => action(() => client.auth.signOut()));
+  byId("mobile-sign-out").addEventListener("click", () => action(() => client.auth.signOut()));
   byId("sign-out-onboarding").addEventListener("click", () => action(() => client.auth.signOut()));
   byId("copy-code").addEventListener("click", () => action(async () => {
     await navigator.clipboard.writeText(state.club.join_code);
