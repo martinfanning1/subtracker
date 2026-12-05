@@ -262,13 +262,13 @@
 
             <div class="game-lower-grid">
               <section class="panel stats-panel">
-                <div class="panel-heading"><div><div class="eyebrow">PLAYING TIME</div><h2>Player stats</h2></div><span class="small-muted">Least minutes first</span></div>
-                <div class="table-scroll"><table><thead><tr><th>PLAYER</th><th>STATUS</th><th>PLAYED</th><th>BENCH</th><th>TIME BY POSITION</th></tr></thead><tbody id="stats-table"></tbody></table></div>
+                <div class="panel-heading"><div><div class="eyebrow">PLAYING TIME</div><h2>Player stats</h2></div><span class="small-muted">Tap Status or Played to sort</span></div>
+                <div class="table-scroll"><table><thead><tr><th>PLAYER</th><th id="sort-status-header" aria-sort="none"><button class="sort-button" id="sort-status-button" type="button" data-sort-stats="status" aria-label="Sort by status ascending">STATUS <span id="sort-status-indicator" aria-hidden="true">↕</span></button></th><th id="sort-played-header" aria-sort="ascending"><button class="sort-button" id="sort-played-button" type="button" data-sort-stats="played" aria-label="Sort by time played descending">PLAYED <span id="sort-played-indicator" aria-hidden="true">↑</span></button></th><th>BENCH</th><th>TIME BY POSITION</th></tr></thead><tbody id="stats-table"></tbody></table></div>
               </section>
-              <section class="panel log-panel">
-                <div class="panel-heading"><div><div class="eyebrow">MATCH LOG</div><h2>Changes</h2></div><span class="heading-count" id="event-count">0</span></div>
+              <details class="panel log-panel">
+                <summary class="panel-heading"><div><div class="eyebrow">MATCH LOG</div><h2>Changes</h2></div><span class="heading-count" id="event-count">0</span></summary>
                 <div class="event-list" id="event-list"></div>
-              </section>
+              </details>
             </div>
             <div class="mobile-match-bar" aria-label="Match controls">
               <button class="mobile-match-action" id="mobile-back" type="button"><span aria-hidden="true">←</span><span>Games</span></button>

@@ -652,3 +652,86 @@ tbody tr:last-child td { border-bottom: 0; }
   .players-dialog .full-button { min-height: 52px; }
   .toast { right: 12px; bottom: calc(90px + env(safe-area-inset-bottom)); left: 12px; max-width: none; padding: 14px 16px; font-size: 13px; line-height: 1.45; }
 }
+
+.sort-button { display: inline-flex; min-height: 30px; align-items: center; gap: 5px; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; font-weight: inherit; letter-spacing: inherit; cursor: pointer; }
+.sort-button:hover { color: var(--green-dark); }
+.sort-button span { color: var(--green); font-size: 13px; }
+.log-panel > summary { list-style: none; cursor: pointer; }
+.log-panel > summary::-webkit-details-marker { display: none; }
+.log-panel > summary::after { margin-left: auto; color: var(--green); content: "+"; font-size: 22px; line-height: 1; }
+.log-panel[open] > summary::after { content: "−"; }
+.log-panel .event-list { padding-top: 12px; }
+
+@media (max-width: 620px) {
+  .match-open .pitch-panel { padding: 20px 15px 17px; }
+  .match-open .pitch-panel .panel-heading h2,
+  .match-open .match-squad-panel .panel-heading h2 { font-size: 24px; }
+  .match-open .formation-pill { padding: 8px 12px; font-size: 13px; }
+  .match-open .pitch-wrap { margin-top: 18px; }
+  .match-open .pitch {
+    min-height: clamp(590px, 78svh, 760px);
+    padding: 12px 5px;
+    border-radius: 12px;
+  }
+  .match-open .formation-row { min-height: 94px; gap: 2px; }
+  .match-open .position-slot { min-width: 68px; gap: 5px; }
+  .match-open .slot-button { width: 72px; min-height: 78px; gap: 4px; padding: 5px 3px; border-radius: 11px; }
+  .match-open .shirt-number { width: 36px; height: 36px; border-radius: 10px 10px 6px 6px; font-size: 15px; }
+  .match-open .slot-player-name { max-width: 68px; font-size: 12px; }
+  .match-open .slot-position-label { font-size: 10px; }
+  .match-open .empty-position { font-size: 27px; line-height: 29px; }
+  .match-open .take-off-button { min-height: 38px; padding: 6px 9px; font-size: 11px; }
+  .match-open .pitch-empty { font-size: 15px; }
+
+  .match-open .match-squad-panel { padding: 20px 17px; }
+  .match-open .selection-hint,
+  .match-open .panel-description,
+  .match-open .takeoff-hint { font-size: 14px; line-height: 1.6; }
+  .match-open .game-bench-list {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 9px;
+    overflow: visible;
+    padding: 2px 0;
+    scroll-snap-type: none;
+  }
+  .match-open .match-player-card {
+    width: 100%;
+    min-width: 0;
+    min-height: 76px;
+    flex: initial;
+    gap: 12px;
+    padding: 10px 13px;
+    border-radius: 10px;
+    scroll-snap-align: unset;
+  }
+  .match-open .match-player-card .bench-number { width: 42px; height: 42px; font-size: 14px; }
+  .match-open .match-player-info { gap: 5px; }
+  .match-open .match-player-info strong { font-size: 16px; }
+  .match-open .match-player-info > span { font-size: 12px; }
+  .match-open .player-status-mini { font-size: 11px; }
+  .match-open .bench-empty { padding: 18px 8px; font-size: 14px; }
+
+  .match-open .stats-panel { padding: 18px 13px 14px; }
+  .match-open .stats-panel .panel-heading { align-items: flex-start; gap: 10px; margin-bottom: 13px; }
+  .match-open .stats-panel .panel-heading h2 { font-size: 22px; }
+  .match-open .small-muted { max-width: 130px; font-size: 12px; line-height: 1.4; text-align: right; }
+  .match-open .stats-panel table { min-width: 740px; }
+  .match-open .stats-panel th { padding: 12px 10px; font-size: 11px; }
+  .match-open .stats-panel td { padding: 14px 10px; font-size: 14px; }
+  .match-open .stats-panel .table-player { gap: 9px; font-size: 14px; }
+  .match-open .stats-panel .table-player .table-jersey { width: 32px; height: 32px; font-size: 12px; }
+  .match-open .stats-panel .sort-button { min-height: 42px; font-size: 11px; }
+  .match-open .stats-panel .sort-button span { font-size: 16px; }
+  .match-open .stats-panel .low-flag { padding: 3px 4px; font-size: 9px; }
+  .match-open .log-panel { padding: 16px; }
+  .match-open .log-panel > summary { min-height: 50px; }
+  .match-open .log-panel .panel-heading h2 { font-size: 21px; }
+  .match-open .log-panel > summary::after { font-size: 26px; }
+}
+
+@media (max-width: 380px) {
+  .match-open .position-slot { min-width: 62px; }
+  .match-open .slot-button { width: 66px; }
+  .match-open .slot-player-name { max-width: 62px; font-size: 11px; }
+}
