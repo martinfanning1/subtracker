@@ -151,6 +151,10 @@
             <div class="page-heading">
               <div><div class="eyebrow"><span class="eyebrow-line"></span> CLUB ROSTER</div><h1>Club squad</h1><p class="page-subtitle">One shared roster for all of your coaches and games.</p></div>
             </div>
+            <section class="mobile-invite-card" aria-label="Coach invite code">
+              <div><strong>Invite your coaches</strong><p>Share this code so coaches can join your workspace.</p></div>
+              <div class="mobile-invite-code"><code id="mobile-club-code">--------</code><button class="button button-secondary" id="copy-code-mobile" type="button">Copy code</button></div>
+            </section>
             <section class="panel roster-panel">
               <div class="panel-heading"><div><div class="eyebrow">PLAYERS</div><h2>Squad list <span class="heading-count" id="roster-count">0</span></h2></div></div>
               <form id="add-roster-form" class="add-roster-form">
@@ -180,11 +184,11 @@
               </article>
               <article class="panel guide-card">
                 <span class="guide-step">03</span><div class="eyebrow">KICK-OFF</div><h2>Set the clock &amp; formation</h2>
-                <p>Choose minutes per half and 1–4 halves. Pick a formation—4-4-2, 4-3-3, 4-2-3-1, 3-5-2 or 3-4-3—or enter your own outfield counts, such as <code>2-3-1</code> for 7-a-side. A goalkeeper is added automatically. Select the matching number of starters, then tap <strong>Start game</strong>.</p>
+                <p>Choose minutes per half and 1–4 halves. Formation numbers count outfield players only, from defence to attack—for example <code>2-2-1</code> means two defenders, two midfielders and one attacker. A goalkeeper is shown separately and added to the starter count automatically. Select the matching number of starters, then tap <strong>Start game</strong>.</p>
               </article>
               <article class="panel guide-card">
                 <span class="guide-step">04</span><div class="eyebrow">DURING THE GAME</div><h2>Make a substitution</h2>
-                <p>On a phone, tap the position first, then tap a bench player to send them on. You can also select a bench player first. Drag a player onto another position to move or swap them. Select someone on the pitch and use <strong>Take off</strong> to send them to the bench.</p>
+                <p>During setup, tap an empty <strong>+</strong>, then tap a match-squad player to place them as a starter; use <strong>Players</strong> to add anyone missing from the match squad. During the game, tap a position first, then a bench player to send them on, or select a player first and tap a position. Desktop coaches can drag and drop. Select someone on the pitch and use <strong>Take off</strong> to send them to the bench.</p>
               </article>
               <article class="panel guide-card">
                 <span class="guide-step">05</span><div class="eyebrow">HALF-TIME &amp; FULL-TIME</div><h2>Pause, adjust, resume</h2>
@@ -224,7 +228,7 @@
 
             <div class="game-toolbar panel">
               <div class="formation-controls">
-                <label for="formation-select">FORMATION</label>
+                <label for="formation-select">OUTFIELD FORMATION</label>
                 <select id="formation-select">
                   <option value="" disabled>Select formation</option>
                   <option value="4-4-2">4-4-2</option><option value="4-3-3" selected>4-3-3</option><option value="4-2-3-1">4-2-3-1</option><option value="3-5-2">3-5-2</option><option value="3-4-3">3-4-3</option>
@@ -232,7 +236,7 @@
                 <input id="custom-formation" type="text" inputmode="numeric" placeholder="e.g. 2-3-1" aria-label="Custom outfield formation" />
                 <button class="button button-secondary small-button" id="apply-formation" type="button">Apply</button>
               </div>
-              <div class="interaction-hint"><span class="hint-dot"></span> Select a player, then tap a position. Drag to move or swap.</div>
+              <div class="interaction-hint"><span class="hint-dot"></span> Tap a player, then a position, or tap + then a bench player. Drag and drop works on desktop.</div>
             </div>
 
             <div class="game-layout">
@@ -241,7 +245,8 @@
                 <div class="pitch-wrap">
                   <div class="pitch">
                     <div class="pitch-markings" aria-hidden="true"><div class="pitch-halfway"></div><div class="pitch-circle"></div><div class="pitch-box pitch-box-top"></div><div class="pitch-box pitch-box-bottom"></div><div class="pitch-goal pitch-goal-top"></div><div class="pitch-goal pitch-goal-bottom"></div></div>
-                    <div class="formation-row" id="row-forwards"></div><div class="formation-row" id="row-attacking"></div><div class="formation-row" id="row-midfield"></div><div class="formation-row" id="row-defence"></div><div class="formation-row" id="row-goalkeeper"></div>
+                    <div class="pitch-empty" id="pitch-empty" hidden>Choose your players to set up the pitch</div>
+                    <div class="formation-row" id="row-goalkeeper"></div><div class="formation-row" id="row-defence"></div><div class="formation-row" id="row-midfield"></div><div class="formation-row" id="row-attacking"></div><div class="formation-row" id="row-forwards"></div>
                   </div>
                   <div class="pitch-footnote"><span class="pitch-legend-dot"></span> On the pitch <span class="pitch-legend-bench"></span> On the bench</div>
                 </div>
@@ -249,7 +254,7 @@
 
               <aside class="panel match-squad-panel">
                 <div class="panel-heading"><div><div class="eyebrow">MATCH SQUAD</div><h2>Players <span class="heading-count" id="match-player-count">0</span></h2></div><button class="icon-button" id="players-inline-open" type="button" aria-label="Choose players" title="Choose players">+</button></div>
-                <p class="panel-description" id="selection-hint">Choose a player below, then select a position on the pitch.</p>
+                <p class="panel-description" id="selection-hint" aria-live="polite">Choose a player below, then select a position on the pitch.</p>
                 <div class="game-bench-list" id="game-bench-list"></div>
                 <div class="takeoff-hint" id="takeoff-hint">Select a player on the pitch to take them off.</div>
               </aside>

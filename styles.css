@@ -139,14 +139,7 @@ h1 { margin: 7px 0 4px; font-size: 27px; line-height: 1.2; }
 .add-roster-form { display: grid; gap: 8px; margin-top: 17px; padding: 13px; border: 1px solid #edf0ec; border-radius: 7px; background: #fafbf9; }
 .add-roster-form textarea { resize: vertical; padding: 9px 10px; font-size: 10px; line-height: 1.6; }
 .roster-form-bottom { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.roster-form-bottom > span { color: #8c958e; font-size: 11px; }
-.add-roster-form label, .auth-card label { font-size: 12px; }
-.add-roster-form textarea { font-size: 15px; }
-.roster-form-bottom .button { min-height: 42px; font-size: 12px; }
-.roster-row > strong { font-size: 13px; }
-.remove-player { font-size: 11px; }
-.guide-callout p, .guide-card p { font-size: 13px; line-height: 1.6; }
-.guide-card h2 { font-size: 18px; }
+.roster-form-bottom > span { color: #8c958e; font-size: 9px; }
 .roster-list { margin-top: 12px; }
 .roster-row { display: flex; min-height: 44px; align-items: center; gap: 9px; border-bottom: 1px solid #f0f2ef; }
 .roster-row:last-child { border-bottom: 0; }
@@ -236,7 +229,7 @@ h1 { margin: 7px 0 4px; font-size: 27px; line-height: 1.2; }
 .empty-position { color: #739172; font-size: 17px; line-height: 18px; }
 .take-off-button { padding: 2px 4px; border: 0; border-radius: 3px; background: rgb(255 255 255 / 80%); color: #9f6259; font-size: 7px; cursor: pointer; }
 .take-off-button:hover { background: white; }
-.pitch-empty { position: absolute; top: 50%; left: 50%; width: 190px; transform: translate(-50%,-50%); color: #65816b; font-size: 10px; text-align: center; }
+.pitch-empty { position: absolute; top: 50%; left: 50%; z-index: 2; width: min(230px, 75vw); transform: translate(-50%,-50%); color: #536f59; font-size: 12px; font-weight: 600; text-align: center; pointer-events: none; }
 .pitch-footnote { display: flex; align-items: center; gap: 6px; margin-top: 9px; color: #8d978f; font-size: 8px; }
 .pitch-legend-dot, .pitch-legend-bench { width: 6px; height: 6px; border-radius: 50%; background: #568461; }
 .pitch-legend-bench { margin-left: 10px; background: #d3a454; }
@@ -402,38 +395,56 @@ tbody tr:last-child td { border-bottom: 0; }
   .game-header-actions #manage-players-open { display: none; }
   .game-header-actions .button { min-height: 42px; flex: 1; padding: 0 8px; font-size: 12px; }
   .game-header-actions #delete-game { flex: 0 0 auto; }
-  .match-card { grid-template-columns: 1fr 1fr; gap: 8px; min-height: 150px; padding: 12px; }
-  .match-context { grid-column: 1; grid-row: 1; gap: 7px; font-size: 9px; }
+  .match-card { grid-template-columns: 1fr 1fr; gap: 11px; min-height: 190px; padding: 16px; }
+  .match-context { grid-column: 1; grid-row: 1; gap: 8px; font-size: 11px; }
+  .game-status-pill { padding: 7px 9px; font-size: 10px; }
   .match-clock { grid-column: 1 / -1; grid-row: 2; }
   .match-actions { grid-column: 2; grid-row: 1; align-content: start; justify-items: end; }
-  .half-config { flex-wrap: wrap; justify-content: flex-end; }
+  .half-config { flex-wrap: wrap; justify-content: flex-end; gap: 7px; font-size: 11px; }
   .half-config > span:first-child { width: 100%; text-align: right; }
+  .half-config input, .half-config select { height: 38px; font-size: 12px; }
   .match-main-button { display: none; }
-  .end-game-button { min-height: 32px; }
-  .clock-number { font-size: 43px; }
-  .clock-subline { font-size: 11px; }
-  .game-toolbar { align-items: stretch; flex-direction: column; padding: 10px; }
-  .formation-controls { width: 100%; flex-wrap: wrap; gap: 6px; }
-  .formation-controls > label { width: 100%; }
-  .formation-controls select { flex: 1; height: 38px; }
-  .formation-controls input { width: 95px; height: 38px; }
-  .formation-controls .small-button { min-height: 38px; }
-  .interaction-hint { align-items: flex-start; font-size: 11px; line-height: 1.5; }
-  .pitch-panel { padding: 12px 8px 10px; }
-  .pitch { min-height: 332px; padding: 7px 3px; }
-  .formation-row { min-height: 49px; gap: 0; }
-  .position-slot { min-width: 46px; }
-  .slot-button { width: 47px; min-height: 47px; padding: 3px 2px; }
-  .shirt-number { width: 22px; height: 22px; font-size: 10px; }
-  .slot-player-name { max-width: 45px; font-size: 9px; }
-  .slot-position-label { font-size: 8px; }
-  .take-off-button { min-height: 32px; padding: 5px 6px; font-size: 9px; }
-  .game-bench-list { display: flex; gap: 7px; overflow-x: auto; padding: 1px 1px 7px; scroll-snap-type: x mandatory; scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
-  .match-player-card { min-width: min(185px, 72vw); min-height: 52px; flex: 0 0 auto; scroll-snap-align: start; touch-action: manipulation; }
-  .match-player-info strong { font-size: 12px; }
-  .match-player-info > span { font-size: 10px; }
-  .panel-description { font-size: 11px; }
-  .takeoff-hint { font-size: 11px; }
+  .end-game-button { min-height: 40px; padding: 0 12px; font-size: 11px; }
+  .clock-kicker { font-size: 10px; }
+  .clock-number { font-size: 56px; }
+  .clock-subline { font-size: 12px; }
+  .game-toolbar { align-items: stretch; flex-direction: column; gap: 13px; padding: 15px; }
+  .formation-controls { width: 100%; flex-wrap: wrap; gap: 8px; }
+  .formation-controls > label { width: 100%; font-size: 10px; }
+  .formation-controls select { min-width: 0; flex: 1; height: 48px; font-size: 14px; }
+  .formation-controls input { width: 112px; height: 48px; padding: 0 9px; font-size: 14px; }
+  .formation-controls .small-button { min-height: 48px; padding: 0 14px; font-size: 13px; }
+  .interaction-hint { align-items: flex-start; font-size: 12px; line-height: 1.55; }
+  .hint-dot { width: 8px; height: 8px; flex: 0 0 auto; margin-top: 4px; }
+  .pitch-panel { padding: 16px 12px 14px; }
+  .pitch-panel .panel-heading h2 { font-size: 20px; }
+  .formation-pill { padding: 7px 10px; font-size: 11px; }
+  .pitch-wrap { margin-top: 15px; }
+  .pitch { min-height: clamp(450px, 68svh, 620px); padding: 10px 5px; border-radius: 9px; }
+  .formation-row { min-height: 76px; gap: 3px; overflow-x: auto; justify-content: space-around; scrollbar-width: none; }
+  .formation-row::-webkit-scrollbar { display: none; }
+  .position-slot { min-width: 60px; gap: 4px; }
+  .slot-button { width: 62px; min-height: 62px; gap: 3px; padding: 4px 3px; border-radius: 9px; }
+  .shirt-number { width: 28px; height: 28px; border-radius: 8px 8px 5px 5px; font-size: 12px; }
+  .slot-player-name { max-width: 59px; font-size: 10px; }
+  .slot-position-label { font-size: 9px; }
+  .empty-position { font-size: 22px; line-height: 23px; }
+  .take-off-button { min-height: 34px; padding: 5px 8px; font-size: 10px; }
+  .pitch-empty { width: min(250px, 75vw); font-size: 14px; }
+  .pitch-footnote { gap: 8px; margin-top: 12px; font-size: 10px; }
+  .pitch-legend-dot, .pitch-legend-bench { width: 8px; height: 8px; }
+  .match-squad-panel { padding: 16px; }
+  .match-squad-panel .panel-heading h2 { font-size: 20px; }
+  .icon-button { width: 40px; height: 40px; font-size: 23px; }
+  .game-bench-list { display: flex; gap: 9px; overflow-x: auto; padding: 2px 1px 9px; scroll-snap-type: x mandatory; scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
+  .match-player-card { min-width: min(230px, 78vw); min-height: 68px; flex: 0 0 auto; gap: 10px; padding: 8px 10px; border-radius: 9px; scroll-snap-align: start; touch-action: manipulation; }
+  .match-player-card .bench-number { width: 34px; height: 34px; font-size: 11px; }
+  .match-player-info { gap: 4px; }
+  .match-player-info strong { font-size: 14px; }
+  .match-player-info > span { font-size: 11px; }
+  .player-status-mini { font-size: 9px; }
+  .panel-description { margin: 10px 0 14px; font-size: 12px; }
+  .takeoff-hint { margin-top: 12px; padding: 12px; font-size: 12px; }
   .roster-form-bottom { align-items: flex-start; flex-direction: column; }
   .roster-row { gap: 6px; }
   .roster-tag { display: none; }
@@ -446,10 +457,11 @@ tbody tr:last-child td { border-bottom: 0; }
   .inline-form { align-items: stretch; flex-direction: column; }
   .inline-form .button { min-height: 34px; }
   .page-footer { font-size: 9px; }
-  .match-open .page-content { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
-  .mobile-match-bar { gap: 4px; padding-right: 7px; padding-left: 7px; }
-  .mobile-match-action { min-height: 54px; font-size: 10px; }
-  .mobile-clock strong { font-size: 13px; }
+  .match-open .page-content { padding-bottom: calc(92px + env(safe-area-inset-bottom)); }
+  .mobile-match-bar { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 9px 10px max(9px, env(safe-area-inset-bottom)); }
+  .mobile-match-action { min-height: 62px; gap: 4px; font-size: 12px; }
+  .mobile-match-action > span:first-child { font-size: 18px; line-height: 20px; }
+  .mobile-clock strong { font-size: 15px; }
   .nav-item { min-height: 56px; font-size: 11px; }
   .nav-icon { font-size: 19px; line-height: 21px; }
   .auth-card input { height: 44px; font-size: 16px; }
@@ -463,18 +475,180 @@ tbody tr:last-child td { border-bottom: 0; }
 @media (max-width: 360px) {
   .page-content { padding-right: 7px; padding-left: 7px; }
   .game-header-actions .button { font-size: 11px; }
-  .pitch { min-height: 310px; }
-  .formation-row { min-height: 45px; }
-  .position-slot { min-width: 41px; }
-  .slot-button { width: 42px; min-height: 44px; }
-  .slot-player-name { max-width: 41px; font-size: 8px; }
-  .mobile-match-action { padding-right: 0; padding-left: 0; }
+  .pitch { min-height: clamp(430px, 66svh, 560px); }
+  .formation-row { min-height: 70px; }
+  .position-slot { min-width: 54px; }
+  .slot-button { width: 56px; min-height: 58px; }
+  .slot-player-name { max-width: 53px; font-size: 9px; }
+  .mobile-match-action { padding-right: 1px; padding-left: 1px; }
 }
 
 @media (max-width: 620px) {
   .dialog { width: 100%; max-width: none; max-height: 88dvh; margin: auto 0 0; padding: 18px 14px max(14px, env(safe-area-inset-bottom)); border-radius: 14px 14px 0 0; }
-  .player-picker-list { max-height: min(55dvh, 440px); }
-  .picker-row { min-height: 52px; }
-  .picker-row input[type="checkbox"] { width: 18px; height: 18px; }
-  .player-role { height: 34px; }
+  .player-picker-list { max-height: min(55dvh, 520px); gap: 6px; }
+  .picker-row { min-height: 62px; gap: 10px; padding: 8px; }
+  .picker-row input[type="checkbox"] { width: 22px; height: 22px; }
+  .picker-number { width: 32px; height: 32px; font-size: 11px; }
+  .picker-name strong { font-size: 13px; }
+  .picker-name small { font-size: 10px; }
+  .player-role { width: 94px; height: 42px; font-size: 12px; }
+  .picker-role { width: 94px; font-size: 10px; }
+  .dialog-heading h2 { font-size: 23px; }
+  .dialog-intro, .selection-summary { font-size: 12px; }
+}
+
+.mobile-invite-card { display: none; }
+
+@media (max-width: 620px) {
+  body { font-size: 16px; }
+  .centered-screen {
+    min-height: 100svh;
+    place-items: start center;
+    padding: max(24px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+  }
+  .setup-card, .auth-card, .onboarding-card {
+    width: 100%;
+    padding: 26px 21px;
+    border-radius: 15px;
+    box-shadow: 0 8px 26px rgb(34 49 40 / 6%);
+  }
+  .brand { gap: 10px; margin-bottom: 30px; font-size: 24px; }
+  .brand-mark { width: 34px; height: 34px; font-size: 18px; }
+  .eyebrow { font-size: 10px; }
+  .setup-card h1, .auth-card h1, .onboarding-card h1 { margin: 9px 0 12px; font-size: 30px; line-height: 1.15; }
+  .setup-card p, .auth-card .muted, .onboarding-card .muted { font-size: 15px; line-height: 1.6; }
+  .setup-card code { font-size: 12px; }
+  .auth-card form, .dialog form { gap: 11px; }
+  .auth-card label, .dialog label, .onboarding-form label, .add-roster-form label { margin-top: 8px; font-size: 13px; }
+  .auth-card input, .dialog input:not([type="checkbox"]), .inline-form input {
+    height: 50px;
+    padding: 0 12px;
+    font-size: 16px;
+  }
+  .button { min-height: 48px; padding: 0 15px; font-size: 14px; }
+  .full-button { margin-top: 10px; }
+  .auth-card .full-button, .onboarding-card .button, .setup-card .button { min-height: 50px; font-size: 15px; }
+  .form-message { min-height: 20px; margin-top: 13px; font-size: 13px; }
+  .auth-links { margin-top: 18px; }
+  .text-button { min-height: 44px; font-size: 13px; }
+  .auth-footnote { margin-top: 12px; font-size: 12px; line-height: 1.5; }
+  .onboarding-form { gap: 10px; margin-top: 22px; }
+  .inline-form { gap: 10px; }
+  .inline-form .button { min-height: 48px; }
+  .form-divider { margin-top: 24px; font-size: 10px; }
+  .onboarding-card > .text-button { margin-top: 18px; }
+
+  .app-shell { min-height: 100svh; }
+  .topbar { height: 60px; padding: 0 16px; }
+  .breadcrumb { gap: 8px; font-size: 12px; }
+  .breadcrumb > span:first-child { max-width: 43vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mobile-sign-out { min-height: 42px; padding: 0 13px; font-size: 13px; }
+  .page-content { padding: 25px 16px 112px; }
+  .page-heading { gap: 12px; margin-bottom: 22px; }
+  h1 { font-size: 32px; }
+  .page-subtitle { font-size: 15px; line-height: 1.55; }
+  .page-heading > .button { min-height: 50px; padding: 0 15px; font-size: 14px; }
+  #games-view .page-heading { flex-direction: column; align-items: stretch; gap: 16px; }
+  #create-game-open { width: 100%; min-height: 52px; font-size: 15px; }
+  .games-toolbar { align-items: stretch; flex-direction: column; gap: 13px; margin-bottom: 16px; }
+  .games-toolbar h2 { margin-bottom: 5px; font-size: 21px; }
+  .games-toolbar p { font-size: 13px; line-height: 1.5; }
+  .search-wrap { width: 100%; height: 48px; gap: 9px; padding: 0 12px; font-size: 21px; }
+  .search-wrap input { font-size: 16px; }
+  .game-list { gap: 12px; }
+  .game-card { min-height: 100px; gap: 12px; padding: 15px; border-radius: 11px; }
+  .game-card-mark { width: 44px; height: 44px; border-radius: 11px; font-size: 20px; }
+  .game-card-main { width: calc(100% - 56px); }
+  .game-card-title { margin-bottom: 6px; font-size: 16px; }
+  .game-card-meta { font-size: 12px; line-height: 1.5; }
+  .game-status { min-height: 36px; margin-left: 56px; font-size: 12px; }
+  .open-game { min-height: 44px; margin-left: auto; padding: 0 13px; font-size: 13px; }
+  .empty-state { min-height: 270px; padding: 24px 18px; border-radius: 12px; }
+  .empty-ball { width: 52px; height: 52px; font-size: 23px; }
+  .empty-state h3 { margin-bottom: 8px; font-size: 21px; }
+  .empty-state p { margin-bottom: 18px; font-size: 14px; line-height: 1.55; }
+  .empty-state .button { min-height: 48px; font-size: 14px; }
+
+  .mobile-invite-card {
+    display: grid;
+    gap: 12px;
+    margin: 0 0 14px;
+    padding: 16px;
+    border: 1px solid #e1ebdd;
+    border-radius: 11px;
+    background: #f6faf3;
+  }
+  .mobile-invite-card strong { font-size: 15px; }
+  .mobile-invite-card p { margin: 5px 0 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+  .mobile-invite-code { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .mobile-invite-code code { overflow: hidden; color: var(--green-dark); font-size: 17px; font-weight: 700; letter-spacing: 1.5px; text-overflow: ellipsis; }
+  .mobile-invite-code .button { min-height: 44px; flex: 0 0 auto; font-size: 13px; }
+  .roster-panel { padding: 16px; border-radius: 11px; }
+  .panel-heading h2 { font-size: 20px; }
+  .heading-count { min-width: 23px; height: 23px; font-size: 11px; }
+  .add-roster-form { gap: 11px; margin-top: 18px; padding: 15px; border-radius: 9px; }
+  .add-roster-form textarea { min-height: 120px; padding: 12px; font-size: 16px; line-height: 1.5; }
+  .roster-form-bottom { align-items: stretch; flex-direction: column; gap: 10px; }
+  .roster-form-bottom > span { font-size: 12px; line-height: 1.5; }
+  .roster-form-bottom .button { width: 100%; min-height: 50px; font-size: 15px; }
+  .roster-list { margin-top: 15px; }
+  .roster-row { min-height: 58px; gap: 10px; }
+  .table-jersey { width: 34px; height: 34px; font-size: 12px; }
+  .roster-row > strong { font-size: 15px; }
+  .remove-player { min-width: 44px; min-height: 44px; padding: 8px; font-size: 12px; }
+  .roster-empty { padding: 25px 12px; font-size: 13px; line-height: 1.5; }
+
+  .guide-callout { gap: 12px; margin-bottom: 16px; padding: 16px; border-radius: 10px; }
+  .guide-callout-icon { width: 28px; height: 28px; font-size: 15px; }
+  .guide-callout p, .guide-card p { font-size: 14px; line-height: 1.65; }
+  .guide-grid { gap: 14px; }
+  .guide-card { min-height: 0; padding: 20px; border-radius: 11px; }
+  .guide-card h2 { margin: 8px 32px 10px 0; font-size: 20px; line-height: 1.25; }
+  .guide-card code { font-size: 12px; }
+  .guide-step { top: 17px; right: 17px; font-size: 29px; }
+  .guide-link { min-height: 44px; margin-top: 14px; font-size: 13px; }
+  .guide-footer-note { gap: 7px; margin-top: 15px; padding: 15px; }
+  .guide-footer-note strong { font-size: 12px; }
+  .guide-footer-note span { font-size: 12px; line-height: 1.6; }
+  .page-footer { flex-wrap: wrap; gap: 7px 16px; padding-top: 22px; font-size: 10px; }
+
+  .game-page-heading { gap: 12px; margin-bottom: 16px; }
+  .game-page-heading h1 { font-size: 32px; }
+  .game-header-actions .button { min-height: 48px; font-size: 14px; }
+  .game-header-actions #delete-game { padding: 0 12px; }
+  .match-card { border-radius: 12px; }
+  .game-toolbar, .pitch-panel, .match-squad-panel, .stats-panel, .log-panel { border-radius: 11px; }
+  .pitch-panel .panel-heading h2, .match-squad-panel .panel-heading h2 { font-size: 21px; }
+  .selection-hint, .panel-description, .takeoff-hint { font-size: 13px; line-height: 1.55; }
+  .bench-empty { padding: 16px 7px; font-size: 12px; }
+  .stats-panel .panel-heading h2, .log-panel .panel-heading h2 { font-size: 19px; }
+  .small-muted { font-size: 11px; }
+  th { padding: 10px 8px; font-size: 10px; }
+  td { padding: 11px 8px; font-size: 12px; }
+  .table-player { gap: 8px; }
+  .table-player .table-jersey { width: 27px; height: 27px; font-size: 10px; }
+  .event-row { grid-template-columns: 48px 1fr; gap: 10px; padding: 11px 0; }
+  .event-time { font-size: 12px; }
+  .event-copy strong { font-size: 13px; }
+  .event-copy span, .event-empty { font-size: 12px; line-height: 1.55; }
+
+  .dialog {
+    width: 100%;
+    max-width: none;
+    max-height: 90svh;
+    margin: auto 0 0;
+    padding: 20px 16px max(18px, env(safe-area-inset-bottom));
+    border-radius: 16px 16px 0 0;
+  }
+  .dialog-heading { margin-bottom: 12px; }
+  .dialog-heading h2 { font-size: 25px; }
+  .dialog-intro, .selection-summary { font-size: 13px; line-height: 1.55; }
+  .player-picker-list { max-height: min(58svh, 560px); }
+  .picker-row { min-height: 64px; }
+  .picker-name strong { font-size: 14px; }
+  .picker-name small { font-size: 11px; }
+  .player-role { width: 104px; height: 44px; font-size: 13px; }
+  .picker-role { width: 104px; font-size: 11px; }
+  .players-dialog .full-button { min-height: 52px; }
+  .toast { right: 12px; bottom: calc(90px + env(safe-area-inset-bottom)); left: 12px; max-width: none; padding: 14px 16px; font-size: 13px; line-height: 1.45; }
 }

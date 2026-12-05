@@ -98,6 +98,7 @@ if (!client) {
     byId("team-initial").textContent = club.name.trim().charAt(0).toUpperCase() || "T";
     byId("breadcrumb-team").textContent = club.name;
     byId("club-code").textContent = club.join_code;
+    byId("mobile-club-code").textContent = club.join_code;
     const email = state.session.user.email || "Coach";
     byId("profile-email").textContent = email;
     byId("profile-avatar").textContent = email.charAt(0).toUpperCase();
@@ -289,7 +290,7 @@ if (!client) {
     byId("half-label").textContent = game.status === "ended"
       ? "Full time"
       : game.status === "setup"
-        ? `${state.matchPlayers.filter((entry) => entry.is_starter).length} of ${gameSlots(game.formation).length} starters selected`
+        ? `${state.matchPlayers.filter((entry) => entry.is_starter).length} of ${gameSlots(game.formation).length} starters (${gameSlots(game.formation).length - 1} outfield + GK)`
         : halftime ? "Half-time — make your changes" : `Half ${game.current_half} of ${game.halves}`;
     byId("clock-kicker").textContent = remaining === 0 && game.status === "ended" ? "FULL TIME" : "TIME LEFT THIS HALF";
     byId("clock-countdown").textContent = formatClock(remaining);
@@ -332,7 +333,11 @@ if (!client) {
     byId("match-player-count").textContent = state.matchPlayers.length;
     byId("pitch-player-count").textContent = state.matchPlayers.filter((entry) => entry.status === "on" || (game.status === "setup" && entry.is_starter)).length;
     byId("selection-hint").textContent = game.status === "setup"
-      ? "Your starters are shown on the pitch. Choose players to manage the match squad."
+      ? state.selectedSlotKey
+        ? "Position selected. Tap a match-squad player below to place them here."
+        : state.selectedPlayerId
+          ? "Player selected. Tap a pitch position to place or swap them."
+          : "Tap + to choose a starting position, then tap a match player. Use Players to add the match squad."
       : state.selectedSlotKey
         ? "Position selected. Tap a bench player below to send them on."
         : state.selectedPlayerId
@@ -368,29 +373,42 @@ if (!client) {
       defence: byId("row-defence"),
       goalkeeper: byId("row-goalkeeper"),
     };
-    Object.values(rows).forEach((row) => { row.innerHTML = ""; });
+    Object.values(rows).forEach((row) => {
+      row.innerHTML = "";
+      row.hidden = true;
+    });
     const starters = state.matchPlayers.filter((entry) => entry.is_starter).sort(byCreatedAt);
+    const setupLineup = setup ? setupLineupBySlot(starters, slots) : null;
     const active = state.matchPlayers.filter((entry) => entry.status === "on").sort((a, b) => slotIndex(a.slot_key, slots) - slotIndex(b.slot_key, slots));
     const shownPlayers = setup ? starters : active;
 
-    slots.forEach((slot, index) => {
-      const entry = setup ? starters[index] : active.find((player) => player.slot_key === slot.key);
+    slots.forEach((slot) => {
+      const entry = setup ? setupLineup.get(slot.key) : active.find((player) => player.slot_key === slot.key);
       const position = document.createElement("div");
       position.className = `position-slot${state.selectedSlotKey === slot.key ? " slot-selected" : ""}${entry?.player_id === state.selectedPlayerId ? " player-selected" : ""}`;
       position.dataset.slotKey = slot.key;
       const button = document.createElement("button");
       button.type = "button";
       button.className = `slot-button${entry ? " occupied" : ""}`;
-      button.draggable = Boolean(entry) && !setup && game.status !== "ended";
+      button.draggable = Boolean(entry) && game.status !== "ended";
       button.setAttribute("aria-label", entry ? `${entry.player?.name || "Player"} at ${slot.position}` : `Empty ${slot.position} position`);
       button.innerHTML = entry
         ? `<span class="shirt-number">${esc(entry.player?.jersey_number || "–")}</span><span class="slot-player-name">${esc(entry.player?.name || "Player")}</span><span class="slot-position-label">${esc(slot.position)}</span>`
         : `<span class="empty-position">+</span><span class="slot-position-label">${esc(slot.position)}</span>`;
       button.addEventListener("click", () => {
-        if (setup || game.status === "ended") {
-          if (entry) {
+        if (game.status === "ended") return;
+        if (setup) {
+          if (state.selectedPlayerId) {
+            assignSetupPlayerToSlot(state.selectedPlayerId, slot.key).catch(showError);
+          } else if (entry) {
             state.selectedPlayerId = entry.player_id;
+            state.selectedSlotKey = "";
             renderGame();
+          } else {
+            state.selectedPlayerId = "";
+            state.selectedSlotKey = slot.key;
+            renderGame();
+            if (!state.matchPlayers.length) openPlayersDialog().catch(showError);
           }
           return;
         }
@@ -405,16 +423,18 @@ if (!client) {
         }
       });
       button.addEventListener("dragstart", (event) => {
-        if (!entry || setup || game.status === "ended") return;
+        if (!entry || game.status === "ended") return;
         state.draggedPlayerId = entry.player_id;
         event.dataTransfer?.setData("text/plain", entry.player_id);
       });
       button.addEventListener("dragend", () => { state.draggedPlayerId = ""; });
-      position.addEventListener("dragover", (event) => { if (!setup && game.status !== "ended") event.preventDefault(); });
+      position.addEventListener("dragover", (event) => { if (game.status !== "ended") event.preventDefault(); });
       position.addEventListener("drop", (event) => {
         event.preventDefault();
         const playerId = event.dataTransfer?.getData("text/plain") || state.draggedPlayerId;
-        if (playerId) placePlayerInSlot(playerId, slot.key).catch(showError);
+        if (!playerId) return;
+        const move = setup ? assignSetupPlayerToSlot(playerId, slot.key) : placePlayerInSlot(playerId, slot.key);
+        move.catch(showError);
       });
       position.append(button);
       if (entry && !setup && game.status !== "ended") {
@@ -426,12 +446,72 @@ if (!client) {
         takeOff.addEventListener("click", () => takePlayerOff(entry.player_id).catch(showError));
         position.append(takeOff);
       }
+      rows[slot.row].hidden = false;
       rows[slot.row].append(position);
     });
     const onField = setup ? shownPlayers : active.filter((player) => player.slot_key);
-    if (!onField.length) {
-      byId("row-forwards").innerHTML = '<div class="pitch-empty">Choose your players to set up the pitch</div>';
+    byId("pitch-empty").hidden = onField.length > 0;
+  }
+
+  function setupLineupBySlot(starters, slots) {
+    const lineup = new Map();
+    const assignedPlayers = new Set();
+    starters.forEach((entry) => {
+      if (slots.some((slot) => slot.key === entry.slot_key) && !lineup.has(entry.slot_key)) {
+        lineup.set(entry.slot_key, entry);
+        assignedPlayers.add(entry.player_id);
+      }
+    });
+    const unassigned = starters.filter((entry) => !assignedPlayers.has(entry.player_id));
+    const openSlots = slots.filter((slot) => !lineup.has(slot.key));
+    unassigned.forEach((entry, index) => {
+      if (openSlots[index]) lineup.set(openSlots[index].key, entry);
+    });
+    return lineup;
+  }
+
+  async function assignSetupPlayerToSlot(playerId, slotKey) {
+    const game = state.game;
+    if (game?.status !== "setup") return;
+    const player = state.matchPlayers.find((entry) => entry.player_id === playerId);
+    const slots = gameSlots(game.formation);
+    const slot = slots.find((item) => item.key === slotKey);
+    if (!player || !slot) return;
+
+    const starters = state.matchPlayers.filter((entry) => entry.is_starter).sort(byCreatedAt);
+    const lineup = setupLineupBySlot(starters, slots);
+    const previousSlot = [...lineup.entries()].find(([, entry]) => entry.player_id === playerId)?.[0];
+    const occupant = lineup.get(slotKey);
+    if (occupant?.player_id === playerId) {
+      state.selectedPlayerId = "";
+      state.selectedSlotKey = "";
+      renderGame();
+      return;
     }
+
+    if (occupant) {
+      if (previousSlot) {
+        const source = slots.find((item) => item.key === previousSlot);
+        await query(client.from("game_players").update({
+          slot_key: source.key,
+          position: source.position,
+        }).eq("id", occupant.id));
+      } else {
+        await query(client.from("game_players").update({
+          is_starter: false,
+          slot_key: null,
+          position: null,
+        }).eq("id", occupant.id));
+      }
+    }
+    await query(client.from("game_players").update({
+      is_starter: true,
+      slot_key: slot.key,
+      position: slot.position,
+    }).eq("id", player.id));
+    state.selectedPlayerId = "";
+    state.selectedSlotKey = "";
+    await loadGame(game.id);
   }
 
   function byCreatedAt(a, b) {
@@ -448,7 +528,7 @@ if (!client) {
     const list = byId("game-bench-list");
     list.innerHTML = bench.length ? bench.map((entry) => {
       const played = playedSeconds(entry, elapsed);
-      return `<button class="match-player-card${entry.player_id === state.selectedPlayerId ? " selected" : ""}" type="button" data-match-player="${esc(entry.player_id)}" draggable="${state.game.status === "live"}">
+      return `<button class="match-player-card${entry.player_id === state.selectedPlayerId ? " selected" : ""}" type="button" data-match-player="${esc(entry.player_id)}" draggable="${state.game.status !== "ended"}">
         <span class="bench-number">${esc(entry.player?.jersey_number || "–")}</span>
         <span class="match-player-info"><strong>${esc(entry.player?.name || "Player")}</strong><span>${entry.has_played ? "Subbed off" : entry.is_starter ? "Starting" : "Bench"} · ${formatStat(played)} played</span></span>
         <span class="player-status-mini">${entry.has_played ? "Played" : "Bench"}</span>
@@ -458,12 +538,16 @@ if (!client) {
     list.querySelectorAll("[data-match-player]").forEach((button) => {
       button.addEventListener("click", () => {
         const id = button.dataset.matchPlayer;
+        if (state.game.status === "setup" && state.selectedSlotKey) {
+          assignSetupPlayerToSlot(id, state.selectedSlotKey).catch(showError);
+          return;
+        }
         if (state.selectedSlotKey && state.game.status === "live") {
           placePlayerInSlot(id, state.selectedSlotKey).catch(showError);
           return;
         }
         state.selectedPlayerId = state.selectedPlayerId === id ? "" : id;
-        state.selectedSlotKey = "";
+        if (state.game.status !== "setup") state.selectedSlotKey = "";
         renderGame();
       });
       button.addEventListener("dragstart", (event) => {
@@ -606,7 +690,10 @@ if (!client) {
       }
       const chosen = selected.find((item) => item.player_id === entry.player_id);
       if (game.status === "setup" && !entry.has_played && entry.is_starter !== chosen.is_starter) {
-        await query(client.from("game_players").update({ is_starter: chosen.is_starter }).eq("id", entry.id));
+        const update = chosen.is_starter
+          ? { is_starter: true }
+          : { is_starter: false, slot_key: null, position: null };
+        await query(client.from("game_players").update(update).eq("id", entry.id));
       }
     }
 
@@ -657,11 +744,12 @@ if (!client) {
     const starters = state.matchPlayers.filter((entry) => entry.is_starter).sort(byCreatedAt);
     const slots = gameSlots(game.formation);
     if (starters.length !== slots.length) throw new Error(`Choose exactly ${slots.length} starters for this formation before kick-off.`);
-    const assignments = starters.map((entry, index) => ({
-      player_id: entry.player_id,
-      slot_key: slots[index].key,
-      position: slots[index].position,
-    }));
+    const lineup = setupLineupBySlot(starters, slots);
+    const assignments = slots.map((slot) => {
+      const entry = lineup.get(slot.key);
+      if (!entry) throw new Error("Assign every starting player to a position before kick-off.");
+      return { player_id: entry.player_id, slot_key: slot.key, position: slot.position };
+    });
     await query(client.rpc("start_game", {
       target_game_id: game.id,
       starting_assignments: assignments,
@@ -805,6 +893,20 @@ if (!client) {
         position: slot.position,
       }, game.id);
     }
+    state.selectedPlayerId = "";
+    state.selectedSlotKey = "";
+    await loadGame(game.id);
+  }
+
+  async function moveSetupPlayerToBench(playerId) {
+    const game = state.game;
+    const player = state.matchPlayers.find((entry) => entry.player_id === playerId);
+    if (game?.status !== "setup" || !player?.is_starter) return;
+    await query(client.from("game_players").update({
+      is_starter: false,
+      slot_key: null,
+      position: null,
+    }).eq("id", player.id));
     state.selectedPlayerId = "";
     state.selectedSlotKey = "";
     await loadGame(game.id);
@@ -1083,17 +1185,25 @@ if (!client) {
     if (event.target.closest("[data-create-game]")) byId("create-game-dialog").showModal();
   });
   document.querySelector(".match-squad-panel").addEventListener("dragover", (event) => {
-    if (state.game?.status === "live") event.preventDefault();
+    if (state.game?.status === "setup" || state.game?.status === "live") event.preventDefault();
   });
   document.querySelector(".match-squad-panel").addEventListener("drop", (event) => {
     event.preventDefault();
     const playerId = event.dataTransfer?.getData("text/plain") || state.draggedPlayerId;
-    if (playerId) takePlayerOff(playerId).catch(showError);
+    if (!playerId) return;
+    const move = state.game?.status === "setup"
+      ? moveSetupPlayerToBench(playerId)
+      : takePlayerOff(playerId);
+    move.catch(showError);
   });
   byId("sign-out").addEventListener("click", () => action(() => client.auth.signOut()));
   byId("mobile-sign-out").addEventListener("click", () => action(() => client.auth.signOut()));
   byId("sign-out-onboarding").addEventListener("click", () => action(() => client.auth.signOut()));
   byId("copy-code").addEventListener("click", () => action(async () => {
+    await navigator.clipboard.writeText(state.club.join_code);
+    toast("Coach invite code copied.");
+  }));
+  byId("copy-code-mobile").addEventListener("click", () => action(async () => {
     await navigator.clipboard.writeText(state.club.join_code);
     toast("Coach invite code copied.");
   }));
