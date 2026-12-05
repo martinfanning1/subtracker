@@ -9,7 +9,7 @@ The match screen is touch-friendly on phones, with thumb-sized bottom navigation
 This is a static web app backed by Supabase. It needs a Supabase project before sign-in or shared data can work.
 
 1. Create a Supabase project.
-2. In the Supabase SQL Editor, run [`supabase/schema.sql`](./supabase/schema.sql). This creates the tables, coach invite flow, row-level security policies, and Realtime publication.
+2. In the Supabase SQL Editor, run [`supabase/schema.sql`](./supabase/schema.sql). This creates the tables, coach invite flow, row-level security policies, score-tracking functions, and Realtime publication. For an existing installation, run the updated schema again to add score columns and goal functions without resetting game data.
 3. In **Authentication → Providers**, enable the Email provider. In **Authentication → Settings → User Signups**, turn off **Allow new users to sign up** so only accounts you create in the dashboard can access the app.
 4. Copy the project URL and its **public anon/publishable key** into [`supabase-config.js`](./supabase-config.js). If you test on localhost but want password-reset links to open the deployed app, set `authRedirectUrl` to the deployed app URL (for example, `https://your-site.example.com/`).
 5. Serve the repository as a static site over HTTP(S) and open it in a browser. The app uses the Supabase JavaScript client from jsDelivr; no build step is required.
@@ -41,6 +41,7 @@ Never put a Supabase service-role/secret key in `supabase-config.js`. The browse
 - During setup, tap an empty pitch **+** and then a match-squad player to place them as a starter; tap a player first and then an empty position to do the same. Use **Players** to add anyone missing from the match squad. During a live game, tap a position and then a bench player, or select a player first and tap a position. Drag-and-drop is supported on desktop; tap-to-select is the reliable option on touch screens. Moving onto an occupied position swaps players. Use **Take off** or drop an active player onto the match squad to put them on the bench.
 - Player stats include time on the pitch, time on the bench, and playing time by position. The least-played players sort to the top; the match log keeps the 12 latest events.
 - Match times display minutes and seconds. In the stats table, tap **Status** or **Played** to sort; the **Changes** log is collapsed until opened.
+- The match clock panel includes the score. While the game is live, tap your team’s **+ Goal** and choose the player currently on the pitch; their position is saved with the goal. Tap the opposition’s **+ Goal** to increment its score. **Undo last goal** removes the most recently recorded goal and corrects the score. Goal updates are shared with other coaches and appear in the latest-12 match log.
 - Players assigned to another live game are unavailable for this match. The database also checks club membership and match-player availability under row-level security.
 
-Each coach can manage a game, and updates are broadcast to other coaches in that club. Simultaneous edits to the same player may still race; refresh/realtime updates show the latest saved state. This first version does not include score entry, formal email invitations, or an audit trail.
+Each coach can manage a game, and updates are broadcast to other coaches in that club. Simultaneous edits to the same player may still race; refresh/realtime updates show the latest saved state. Formal email invitations and a complete audit trail are not included.

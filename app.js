@@ -292,6 +292,12 @@ if (!client) {
     byId("clock-countdown").textContent = formatClock(remaining);
     byId("played-time").textContent = formatClock(elapsed);
     byId("match-time-left").textContent = formatClock(Math.max(0, game.half_minutes * game.halves * 60 - elapsed));
+    byId("club-score").textContent = game.club_score ?? 0;
+    byId("opponent-score").textContent = game.opponent_score ?? 0;
+    byId("club-score-label").textContent = state.club.name;
+    byId("club-score-add").disabled = game.status !== "live";
+    byId("opponent-score-add").disabled = game.status !== "live";
+    byId("undo-goal").hidden = (game.club_score ?? 0) + (game.opponent_score ?? 0) === 0;
     if (document.activeElement !== byId("half-minutes")) byId("half-minutes").value = game.half_minutes;
     if (document.activeElement !== byId("half-count")) byId("half-count").value = game.halves;
     byId("half-config").hidden = game.status !== "setup";
@@ -320,6 +326,8 @@ if (!client) {
       }
     }
     byId("formation-label").textContent = game.formation.replaceAll("-", " — ");
+    byId("formation-summary-value").textContent = game.formation;
+    byId("formation-panel").hidden = game.status === "ended";
     byId("formation-select").disabled = game.status === "ended";
     byId("custom-formation").disabled = game.status === "ended";
     byId("apply-formation").disabled = game.status === "ended";
@@ -598,11 +606,12 @@ if (!client) {
     byId("event-list").innerHTML = state.events.length ? state.events.map((event) => {
       const details = event.details || {};
       return `<div class="event-row"><span class="event-time">${formatClock(event.elapsed_seconds)}</span><div class="event-copy"><strong>${esc(eventLabel(event.kind, details))}</strong><span>${esc(eventDescription(event.kind, details))}</span></div></div>`;
-    }).join("") : '<p class="event-empty">Substitutions and lineup changes will appear here.</p>';
+    }).join("") : '<p class="event-empty">Substitutions, lineup changes and goals will appear here.</p>';
   }
 
   function eventLabel(kind, details) {
     if (kind === "substitution") return "Substitution";
+    if (kind === "goal") return details.team === "club" ? "Touchline goal" : "Opposition goal";
     if (kind === "position") return "Position change";
     if (kind === "formation") return "Formation change";
     if (kind === "kickoff") return "Kick-off";
@@ -613,6 +622,9 @@ if (!client) {
 
   function eventDescription(kind, details) {
     if (kind === "substitution") return `${details.offName ? `${details.offName} off` : "Position filled"}${details.onName ? ` · ${details.onName} on` : ""}`;
+    if (kind === "goal") return details.team === "club"
+      ? `${details.player_name || "Player"} · ${details.position || "Position unknown"}`
+      : "Opposition scored";
     if (kind === "position") return `${details.playerName || "Player"} · ${details.from || "—"} → ${details.to || "—"}`;
     if (kind === "formation") return `${details.from || "—"} → ${details.to || "—"}`;
     return details.label || "";
@@ -850,6 +862,45 @@ if (!client) {
     toast(ended ? "Game ended. Match changes are now locked." : "This game had already ended.");
   }
 
+  function openGoalScorerDialog() {
+    if (state.game?.status !== "live") {
+      toast("Start the game before recording goals.", true);
+      return;
+    }
+    const playersOnPitch = state.matchPlayers.filter((entry) => entry.status === "on");
+    byId("goal-scorer-list").innerHTML = playersOnPitch.length
+      ? playersOnPitch.map((entry) => `
+        <button class="goal-scorer-option" type="button" data-goal-scorer="${esc(entry.player_id)}">
+          <span class="bench-number">${esc(entry.player?.jersey_number || "–")}</span>
+          <span><strong>${esc(entry.player?.name || "Player")}</strong><small>${esc(entry.position || "Position unknown")}</small></span>
+        </button>
+      `).join("")
+      : '<p class="picker-empty">There are no players on the pitch to select as scorer.</p>';
+    if (!byId("goal-scorer-dialog").open) byId("goal-scorer-dialog").showModal();
+  }
+
+  async function recordGoal(team, scorerId = null) {
+    const game = state.game;
+    if (game?.status !== "live") throw new Error("Goals can only be recorded while the game is live.");
+    await query(client.rpc("record_goal", {
+      target_game_id: game.id,
+      scoring_team: team,
+      scorer_player_id: scorerId,
+      goal_elapsed_seconds: currentElapsed(game),
+    }));
+    byId("goal-scorer-dialog").close();
+    await loadGame(game.id);
+  }
+
+  async function undoLatestGoal() {
+    const game = state.game;
+    if (!game) return;
+    const undone = await query(client.rpc("undo_latest_goal", { target_game_id: game.id }));
+    if (!undone) throw new Error("There are no recorded goals to undo.");
+    await loadGame(game.id);
+    toast("Latest goal removed and score corrected.");
+  }
+
   async function closeGame() {
     if (!window.confirm("Delete this game and its match history for all coaches? This cannot be undone.")) return;
     const gameId = state.game.id;
@@ -978,6 +1029,7 @@ if (!client) {
     }
     await writeEvent("formation", currentElapsed(game), { from: game.formation, to: formation }, game.id);
     byId("custom-formation").value = "";
+    byId("formation-panel").open = false;
     await loadGame(game.id);
     toast(`Formation changed to ${formation}.`);
   }
@@ -1186,6 +1238,13 @@ if (!client) {
     });
   });
   byId("end-game").addEventListener("click", () => action(endGame));
+  byId("club-score-add").addEventListener("click", openGoalScorerDialog);
+  byId("opponent-score-add").addEventListener("click", () => action(() => recordGoal("opponent")));
+  byId("undo-goal").addEventListener("click", () => action(undoLatestGoal));
+  byId("goal-scorer-list").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-goal-scorer]");
+    if (button) action(() => recordGoal("club", button.dataset.goalScorer));
+  });
   byId("delete-game").addEventListener("click", () => action(closeGame));
   byId("back-to-games").addEventListener("click", () => setView("games"));
   byId("apply-formation").addEventListener("click", () => action(applyFormation));

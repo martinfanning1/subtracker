@@ -184,7 +184,7 @@
               </article>
               <article class="panel guide-card">
                 <span class="guide-step">03</span><div class="eyebrow">KICK-OFF</div><h2>Set the clock &amp; formation</h2>
-                <p>Choose minutes per half and 1–4 halves. Formation numbers count outfield players only, from defence to attack—for example <code>2-2-1</code> means two defenders, two midfielders and one attacker. A goalkeeper is shown separately and added to the starter count automatically. Select the matching number of starters, then tap <strong>Start game</strong>.</p>
+                <p>Choose minutes per half and 1–4 halves. Formation numbers count outfield players only, from defence to attack—for example <code>2-2-1</code> means two defenders, two midfielders and one attacker. A goalkeeper is shown separately and added to the starter count automatically. Formation settings are tucked under <strong>Change</strong> once the lineup is set. Select the matching number of starters, then tap <strong>Start game</strong>.</p>
               </article>
               <article class="panel guide-card">
                 <span class="guide-step">04</span><div class="eyebrow">DURING THE GAME</div><h2>Make a substitution</h2>
@@ -196,7 +196,7 @@
               </article>
               <article class="panel guide-card">
                 <span class="guide-step">06</span><div class="eyebrow">TRACK THE GAME</div><h2>Check minutes &amp; match log</h2>
-                <p>Player stats show time on the pitch, time on the bench, and minutes by position. The least-played players appear first and are flagged. The match log lists the 12 latest substitutions and lineup changes. All coaches in the club see updates live.</p>
+                <p>Tap <strong>+ Goal</strong> under your team, choose an on-pitch scorer, and their current position is saved. Opposition goals add one automatically; use <strong>Undo last goal</strong> to correct the latest score entry. Player stats show pitch time, bench time, and time by position. The match log lists the 12 latest changes and goals, and all coaches see updates live.</p>
               </article>
             </div>
             <div class="guide-footer-note"><strong>Good to know</strong><span>Paused games still reserve their players. Create a new game to start fresh—the club squad is shared. Deleting a game removes its history for every coach. If two coaches change the same player at once, the latest saved change may win.</span></div>
@@ -209,7 +209,7 @@
               <div class="game-header-actions"><button class="button button-secondary" id="manage-players-open" type="button">Players <span id="game-roster-count" class="button-count">0</span></button><button class="button button-quiet danger-quiet" id="delete-game" type="button">Delete game</button></div>
             </div>
 
-            <section class="match-card" id="match-card" aria-label="Game clock">
+            <section class="match-card" id="match-card" aria-label="Match time and score">
               <div class="match-context"><span class="game-status-pill" id="game-status-pill">NOT LIVE</span><span id="half-label">Set up your squad</span></div>
               <div class="match-clock">
                 <div class="clock-kicker" id="clock-kicker">TIME LEFT THIS HALF</div>
@@ -224,20 +224,42 @@
                 <button class="button button-primary match-main-button" id="game-clock-action" type="button">Start game <span>→</span></button>
                 <button class="button button-quiet end-game-button" id="end-game" type="button">End game</button>
               </div>
+              <section class="scoreboard" aria-label="Match score">
+                <div class="score-team">
+                  <span class="score-team-name" id="club-score-label">Your team</span>
+                  <button class="score-add-button" id="club-score-add" type="button" aria-label="Add a goal for your team">
+                    <strong id="club-score">0</strong><span>+ Goal</span>
+                  </button>
+                </div>
+                <span class="score-divider" aria-hidden="true">–</span>
+                <div class="score-team">
+                  <span class="score-team-name">Opposition</span>
+                  <button class="score-add-button" id="opponent-score-add" type="button" aria-label="Add a goal for the opposition">
+                    <strong id="opponent-score">0</strong><span>+ Goal</span>
+                  </button>
+                </div>
+                <button class="score-undo" id="undo-goal" type="button" hidden>Undo last goal</button>
+              </section>
             </section>
 
-            <div class="game-toolbar panel">
-              <div class="formation-controls">
-                <label for="formation-select">OUTFIELD FORMATION</label>
-                <select id="formation-select">
-                  <option value="" disabled>Select formation</option>
-                  <option value="4-4-2">4-4-2</option><option value="4-3-3" selected>4-3-3</option><option value="4-2-3-1">4-2-3-1</option><option value="3-5-2">3-5-2</option><option value="3-4-3">3-4-3</option>
-                </select>
-                <input id="custom-formation" type="text" inputmode="numeric" placeholder="e.g. 2-3-1" aria-label="Custom outfield formation" />
-                <button class="button button-secondary small-button" id="apply-formation" type="button">Apply</button>
+            <details class="game-toolbar panel" id="formation-panel">
+              <summary class="formation-summary">
+                <span><span class="eyebrow">OUTFIELD FORMATION</span><strong id="formation-summary-value">4-3-3</strong></span>
+                <span class="formation-summary-action">Change</span>
+              </summary>
+              <div class="formation-panel-content">
+                <div class="formation-controls">
+                  <label for="formation-select">SELECT FORMATION</label>
+                  <select id="formation-select">
+                    <option value="" disabled>Select formation</option>
+                    <option value="4-4-2">4-4-2</option><option value="4-3-3" selected>4-3-3</option><option value="4-2-3-1">4-2-3-1</option><option value="3-5-2">3-5-2</option><option value="3-4-3">3-4-3</option>
+                  </select>
+                  <input id="custom-formation" type="text" inputmode="numeric" placeholder="e.g. 2-3-1" aria-label="Custom outfield formation" />
+                  <button class="button button-secondary small-button" id="apply-formation" type="button">Apply</button>
+                </div>
+                <div class="interaction-hint"><span class="hint-dot"></span> Numbers run from defence to attack; goalkeeper is separate.</div>
               </div>
-              <div class="interaction-hint"><span class="hint-dot"></span> Tap a player, then a position, or tap + then a bench player. Drag and drop works on desktop.</div>
-            </div>
+            </details>
 
             <div class="game-layout">
               <section class="panel pitch-panel" aria-labelledby="pitch-title">
@@ -297,6 +319,12 @@
         <div class="player-picker-list" id="player-picker-list"></div>
         <button class="button button-primary full-button" type="submit">Save match players</button>
       </form>
+    </dialog>
+
+    <dialog id="goal-scorer-dialog" class="dialog goal-scorer-dialog" aria-labelledby="goal-scorer-title">
+      <div class="dialog-heading"><div><div class="eyebrow">GOAL</div><h2 id="goal-scorer-title">Who scored?</h2></div><button class="icon-button dialog-close" type="button" data-close-dialog="goal-scorer-dialog" aria-label="Close">×</button></div>
+      <p class="muted dialog-intro">Choose the player who scored. Their current pitch position will be saved with the goal.</p>
+      <div class="goal-scorer-list" id="goal-scorer-list"></div>
     </dialog>
 
     <div id="toast" class="toast" role="status" aria-live="polite"></div>

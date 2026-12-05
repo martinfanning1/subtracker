@@ -37,6 +37,8 @@ create table if not exists public.games (
   halves integer not null default 2 check (halves between 1 and 4),
   current_half integer not null default 1 check (current_half between 1 and 4 and current_half <= halves),
   elapsed_seconds integer not null default 0 check (elapsed_seconds between 0 and half_minutes * halves * 60),
+  club_score integer not null default 0 check (club_score >= 0),
+  opponent_score integer not null default 0 check (opponent_score >= 0),
   clock_started_at timestamptz,
   formation text not null default '4-3-3' check (formation ~ '^[1-9][0-9]?(-[1-9][0-9]?){2,3}$'),
   check (status = 'live' or clock_started_at is null),
@@ -71,12 +73,18 @@ create table if not exists public.live_player_assignments (
 create table if not exists public.game_events (
   id uuid primary key default gen_random_uuid(),
   game_id uuid not null references public.games(id) on delete cascade,
-  kind text not null check (kind in ('substitution', 'position', 'formation', 'kickoff', 'half_time', 'full_time')),
+  kind text not null check (kind in ('substitution', 'position', 'formation', 'kickoff', 'half_time', 'full_time', 'goal')),
   elapsed_seconds integer not null default 0,
   details jsonb not null default '{}'::jsonb,
   created_by uuid not null references auth.users(id),
   created_at timestamptz not null default now()
 );
+
+alter table public.games add column if not exists club_score integer not null default 0 check (club_score >= 0);
+alter table public.games add column if not exists opponent_score integer not null default 0 check (opponent_score >= 0);
+alter table public.game_events drop constraint if exists game_events_kind_check;
+alter table public.game_events add constraint game_events_kind_check
+  check (kind in ('substitution', 'position', 'formation', 'kickoff', 'half_time', 'full_time', 'goal'));
 
 create index if not exists games_club_created_idx on public.games (club_id, created_at desc);
 create index if not exists game_players_game_idx on public.game_players (game_id);
@@ -417,6 +425,111 @@ begin
 end;
 $$;
 
+create or replace function public.record_goal(
+  target_game_id uuid,
+  scoring_team text,
+  scorer_player_id uuid,
+  goal_elapsed_seconds integer
+)
+returns void
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  target_game public.games;
+  scorer_id uuid;
+  scorer_name text;
+  scorer_position text;
+begin
+  if auth.uid() is null or not public.is_game_member(target_game_id) then
+    raise exception 'You are not a coach in this game’s club.';
+  end if;
+  if scoring_team is null or scoring_team not in ('club', 'opponent') then
+    raise exception 'Choose the club or opposition as the scoring team.';
+  end if;
+
+  select * into target_game from public.games where id = target_game_id for update;
+  if target_game.status <> 'live' then
+    raise exception 'Goals can only be recorded while the game is live.';
+  end if;
+  if goal_elapsed_seconds < 0 or goal_elapsed_seconds > target_game.half_minutes * target_game.halves * 60 then
+    raise exception 'The goal time is outside this game’s clock range.';
+  end if;
+
+  if scoring_team = 'club' then
+    select p.id, p.name, gp.position
+    into scorer_id, scorer_name, scorer_position
+    from public.game_players gp
+    join public.players p on p.id = gp.player_id
+    where gp.game_id = target_game_id
+      and gp.player_id = scorer_player_id
+      and gp.status = 'on'
+    for update of gp;
+    if scorer_id is null then
+      raise exception 'Choose a player currently on the pitch as scorer.';
+    end if;
+    update public.games set club_score = club_score + 1 where id = target_game_id;
+    insert into public.game_events (game_id, kind, elapsed_seconds, details, created_by, created_at)
+    values (
+      target_game_id,
+      'goal',
+      goal_elapsed_seconds,
+      jsonb_build_object(
+        'team', scoring_team,
+        'player_id', scorer_id,
+        'player_name', scorer_name,
+        'position', scorer_position
+      ),
+      auth.uid(),
+      clock_timestamp()
+    );
+  else
+    if scorer_player_id is not null then
+      raise exception 'An opposition goal does not have a club scorer.';
+    end if;
+    update public.games set opponent_score = opponent_score + 1 where id = target_game_id;
+    insert into public.game_events (game_id, kind, elapsed_seconds, details, created_by, created_at)
+    values (target_game_id, 'goal', goal_elapsed_seconds, jsonb_build_object('team', scoring_team), auth.uid(), clock_timestamp());
+  end if;
+end;
+$$;
+
+create or replace function public.undo_latest_goal(target_game_id uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  target_game public.games;
+  latest_goal public.game_events;
+begin
+  if auth.uid() is null or not public.is_game_member(target_game_id) then
+    raise exception 'You are not a coach in this game’s club.';
+  end if;
+
+  select * into target_game from public.games where id = target_game_id for update;
+  select * into latest_goal
+  from public.game_events
+  where game_id = target_game_id and kind = 'goal'
+  order by created_at desc, id desc
+  limit 1
+  for update;
+  if latest_goal.id is null then
+    return false;
+  end if;
+
+  if latest_goal.details->>'team' = 'club' then
+    update public.games set club_score = greatest(0, club_score - 1) where id = target_game_id;
+  else
+    update public.games set opponent_score = greatest(0, opponent_score - 1) where id = target_game_id;
+  end if;
+  delete from public.game_events where id = latest_goal.id;
+  return true;
+end;
+$$;
+
 drop trigger if exists games_reserve_live_players on public.games;
 create trigger games_reserve_live_players
   after update of status on public.games
@@ -500,11 +613,15 @@ revoke all on function public.join_club_by_code(text) from public;
 revoke all on function public.start_game(uuid, jsonb) from public;
 revoke all on function public.pause_game_half(uuid, integer) from public;
 revoke all on function public.finish_game(uuid, integer, text) from public;
+revoke all on function public.record_goal(uuid, text, uuid, integer) from public;
+revoke all on function public.undo_latest_goal(uuid) from public;
 grant execute on function public.create_club(text) to authenticated;
 grant execute on function public.join_club_by_code(text) to authenticated;
 grant execute on function public.start_game(uuid, jsonb) to authenticated;
 grant execute on function public.pause_game_half(uuid, integer) to authenticated;
 grant execute on function public.finish_game(uuid, integer, text) to authenticated;
+grant execute on function public.record_goal(uuid, text, uuid, integer) to authenticated;
+grant execute on function public.undo_latest_goal(uuid) to authenticated;
 grant execute on function public.is_club_member(uuid) to authenticated;
 grant execute on function public.is_game_member(uuid) to authenticated;
 grant execute on function public.can_add_game_player(uuid, uuid) to authenticated;

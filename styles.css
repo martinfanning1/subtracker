@@ -173,7 +173,7 @@ h1 { margin: 7px 0 4px; font-size: 27px; line-height: 1.2; }
 .game-header-actions { display: flex; align-items: center; gap: 8px; }
 .button-count { display: inline-grid; min-width: 16px; height: 16px; place-items: center; margin-left: 2px; border-radius: 50%; background: #edf3eb; font-size: 8px; }
 .danger-quiet { color: #a15e54; }
-.match-card { display: grid; min-height: 150px; grid-template-columns: 1fr 1.2fr 1fr; align-items: center; gap: 10px; padding: 16px 21px; border: 1px solid #e6ebe4; border-radius: 10px; background: #fff; box-shadow: var(--shadow); }
+.match-card { display: grid; min-height: 150px; grid-template-columns: minmax(0, .85fr) minmax(170px, 1.05fr) minmax(145px, .85fr) minmax(235px, 1.2fr); align-items: center; gap: 12px; padding: 15px 18px; border: 1px solid #e6ebe4; border-radius: 10px; background: #fff; box-shadow: var(--shadow); }
 .match-card.halftime { border-color: #dfc27e; background: #fffdf6; box-shadow: 0 0 0 3px rgb(244 169 73 / 10%); }
 .match-context { display: grid; justify-items: start; gap: 11px; color: #87918a; font-size: 10px; }
 .game-status-pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 5px; background: #f0f3ef; color: #79837c; font-size: 8px; font-weight: 700; letter-spacing: .8px; }
@@ -193,7 +193,27 @@ h1 { margin: 7px 0 4px; font-size: 27px; line-height: 1.2; }
 .half-config select { height: 27px; padding: 0 5px; font-size: 9px; }
 .match-main-button { min-width: 140px; }
 .end-game-button { min-height: 28px; padding: 0 9px; color: #a15e54; font-size: 9px; }
-.game-toolbar { display: flex; min-height: 52px; align-items: center; justify-content: space-between; gap: 10px; margin: 13px 0; padding: 8px 13px; }
+.scoreboard { display: grid; grid-template-columns: minmax(0, 1fr) 18px minmax(0, 1fr); align-items: center; gap: 8px; min-width: 0; }
+.score-team { display: grid; justify-items: center; gap: 5px; min-width: 0; }
+.score-team-name { max-width: 100%; overflow: hidden; color: #78817b; font-size: 10px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.score-add-button { display: flex; width: 100%; min-height: 62px; align-items: center; justify-content: center; gap: 8px; padding: 6px 10px; border: 1px solid #e1e9df; border-radius: 9px; background: #f8faf6; color: var(--green-dark); cursor: pointer; touch-action: manipulation; }
+.score-add-button:hover:not(:disabled) { border-color: #aac4a5; background: #f0f6ed; }
+.score-add-button strong { font-family: "Space Grotesk", sans-serif; font-size: 29px; line-height: 1; font-variant-numeric: tabular-nums; }
+.score-add-button span { font-size: 11px; font-weight: 700; }
+.score-add-button:disabled { opacity: .55; cursor: not-allowed; }
+.score-divider { color: #a3aaa4; font-family: "Space Grotesk", sans-serif; font-size: 24px; text-align: center; }
+.score-undo { grid-column: 1 / -1; min-height: 32px; border: 0; background: transparent; color: #a15e54; font-size: 10px; font-weight: 700; cursor: pointer; }
+.score-undo:hover { text-decoration: underline; }
+.game-toolbar { display: block; min-height: 0; margin: 13px 0; padding: 0; }
+.formation-summary { display: flex; min-height: 54px; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 14px; cursor: pointer; list-style: none; }
+.formation-summary::-webkit-details-marker { display: none; }
+.formation-summary > span:first-child { display: grid; gap: 3px; }
+.formation-summary .eyebrow { font-size: 8px; }
+.formation-summary strong { color: var(--ink); font-family: "Space Grotesk", sans-serif; font-size: 16px; }
+.formation-summary-action { display: inline-flex; min-height: 34px; align-items: center; padding: 0 11px; border: 1px solid #e0e7df; border-radius: 6px; color: var(--green); font-size: 10px; font-weight: 700; }
+.formation-summary-action::after { margin-left: 8px; content: "+"; font-size: 16px; }
+.game-toolbar[open] .formation-summary-action::after { content: "−"; }
+.formation-panel-content { display: grid; gap: 10px; padding: 2px 14px 13px; }
 .formation-controls { display: flex; align-items: center; gap: 7px; }
 .formation-controls > label { font-size: 8px; }
 .formation-controls select, .formation-controls input { height: 29px; padding: 0 7px; font-size: 9px; }
@@ -207,13 +227,13 @@ h1 { margin: 7px 0 4px; font-size: 27px; line-height: 1.2; }
 .formation-pill { padding: 5px 8px; border: 1px solid #e7ebe5; border-radius: 5px; color: #69766c; font-size: 9px; font-weight: 700; letter-spacing: .4px; }
 .pitch-wrap { margin-top: 12px; }
 .pitch { position: relative; display: flex; min-height: 405px; flex-direction: column; justify-content: space-around; overflow: hidden; padding: 10px 18px; border: 1px solid #d2e1d3; border-radius: 6px; background: repeating-linear-gradient(0deg,#dcebdc 0,#dcebdc 60px,#d3e5d4 60px,#d3e5d4 120px); }
-.pitch-markings { position: absolute; inset: 0; border: 1px solid rgb(255 255 255 / 68%); pointer-events: none; }
-.pitch-halfway { position: absolute; top: 50%; right: 0; left: 0; height: 1px; background: rgb(255 255 255 / 80%); }
-.pitch-circle { position: absolute; top: 50%; left: 50%; width: 74px; height: 74px; transform: translate(-50%,-50%); border: 1px solid rgb(255 255 255 / 80%); border-radius: 50%; }
-.pitch-box { position: absolute; left: 50%; width: 128px; height: 28px; transform: translateX(-50%); border: 1px solid rgb(255 255 255 / 80%); }
+.pitch-markings { position: absolute; inset: 0; border: 2px solid rgb(255 255 255 / 92%); pointer-events: none; }
+.pitch-halfway { position: absolute; top: 67%; right: 0; left: 0; height: 2px; background: rgb(255 255 255 / 95%); }
+.pitch-circle { position: absolute; top: 67%; left: 50%; width: 74px; height: 74px; transform: translate(-50%,-50%); border: 2px solid rgb(255 255 255 / 95%); border-radius: 50%; }
+.pitch-box { position: absolute; left: 50%; width: 58%; height: 24%; transform: translateX(-50%); border: 2px solid rgb(255 255 255 / 95%); }
 .pitch-box-top { top: -1px; border-top: 0; }
 .pitch-box-bottom { bottom: -1px; border-bottom: 0; }
-.pitch-goal { position: absolute; left: 50%; width: 43px; height: 8px; transform: translateX(-50%); border: 1px solid rgb(255 255 255 / 80%); }
+.pitch-goal { position: absolute; left: 50%; width: 18%; height: 14px; transform: translateX(-50%); border: 2px solid rgb(255 255 255 / 95%); }
 .pitch-goal-top { top: -1px; border-top: 0; }
 .pitch-goal-bottom { bottom: -1px; border-bottom: 0; }
 .formation-row { position: relative; z-index: 1; display: flex; min-height: 52px; align-items: center; justify-content: space-around; gap: 5px; }
@@ -224,7 +244,7 @@ h1 { margin: 7px 0 4px; font-size: 27px; line-height: 1.2; }
 .slot-button.occupied { border: 1px solid rgb(255 255 255 / 75%); background: rgb(255 255 255 / 87%); box-shadow: 0 2px 6px rgb(35 63 42 / 9%); }
 .slot-button.occupied:hover { background: white; }
 .shirt-number { display: grid; width: 20px; height: 20px; place-items: center; border-radius: 6px 6px 4px 4px; background: var(--green); color: white; font-family: "Space Grotesk", sans-serif; font-size: 9px; font-weight: 700; }
-.slot-player-name { max-width: 55px; overflow: hidden; color: #334438; font-size: 8px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.slot-player-name { display: block; width: 100%; max-width: none; color: #334438; font-size: 8px; font-weight: 700; line-height: 1.1; overflow-wrap: anywhere; }
 .slot-position-label { color: #718074; font-size: 7px; font-weight: 700; letter-spacing: .4px; }
 .empty-position { color: #739172; font-size: 17px; line-height: 18px; }
 .take-off-button { padding: 2px 4px; border: 0; border-radius: 3px; background: rgb(255 255 255 / 80%); color: #9f6259; font-size: 7px; cursor: pointer; }
@@ -734,4 +754,82 @@ tbody tr:last-child td { border-bottom: 0; }
   .match-open .position-slot { min-width: 62px; }
   .match-open .slot-button { width: 66px; }
   .match-open .slot-player-name { max-width: 62px; font-size: 11px; }
+}
+
+.goal-scorer-list { display: grid; max-height: min(55vh, 480px); gap: 8px; overflow-y: auto; }
+.goal-scorer-option { display: flex; min-height: 58px; align-items: center; gap: 12px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; text-align: left; cursor: pointer; }
+.goal-scorer-option:hover { border-color: #aac4a5; background: #f6faf3; }
+.goal-scorer-option .bench-number { width: 34px; height: 34px; font-size: 11px; }
+.goal-scorer-option > span:last-child { display: grid; gap: 4px; }
+.goal-scorer-option strong { font-size: 13px; }
+.goal-scorer-option small { color: var(--muted); font-size: 11px; }
+@media (max-width: 620px) {
+  .goal-scorer-option { min-height: 64px; }
+  .goal-scorer-option strong { font-size: 15px; }
+  .goal-scorer-option small { font-size: 12px; }
+}
+
+@media (max-width: 920px) {
+  .match-card { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 10px; }
+  .match-context { grid-column: 1; grid-row: 1; }
+  .match-actions { grid-column: 2; grid-row: 1; }
+  .match-clock { grid-column: 1 / -1; grid-row: 2; }
+  .scoreboard { grid-column: 1 / -1; grid-row: 3; }
+}
+
+@media (max-width: 620px) {
+  .match-card { min-height: 0; gap: 8px 12px; padding: 13px; }
+  .match-context { gap: 6px; font-size: 12px; }
+  .match-actions { gap: 6px; }
+  .match-clock { gap: 3px; padding: 3px 0; }
+  .match-clock .clock-number { font-size: 48px; }
+  .match-clock .clock-subline { gap: 8px; font-size: 11px; }
+  .match-clock .clock-kicker { font-size: 9px; }
+  .match-actions .half-config { gap: 5px; font-size: 10px; }
+  .match-actions .half-config input { width: 47px; height: 34px; }
+  .match-actions .half-config select { height: 34px; }
+  .match-actions .end-game-button { min-height: 34px; font-size: 10px; }
+  .scoreboard { grid-template-columns: minmax(0, 1fr) 16px minmax(0, 1fr); gap: 7px; padding-top: 6px; border-top: 1px solid #eef0ed; }
+  .score-team { gap: 3px; }
+  .score-team-name { font-size: 11px; }
+  .score-add-button { min-height: 52px; gap: 7px; padding: 5px 8px; border-radius: 8px; }
+  .score-add-button strong { font-size: 25px; }
+  .score-add-button span { font-size: 11px; }
+  .score-divider { font-size: 22px; }
+  .score-undo { min-height: 34px; font-size: 12px; }
+
+  .game-toolbar { padding: 0; }
+  .formation-summary { min-height: 58px; padding: 9px 14px; }
+  .formation-summary .eyebrow { font-size: 9px; }
+  .formation-summary strong { font-size: 17px; }
+  .formation-summary-action { min-height: 40px; font-size: 12px; }
+  .formation-panel-content { gap: 10px; padding: 2px 14px 14px; }
+  .formation-panel-content .formation-controls { gap: 8px; }
+  .formation-panel-content .interaction-hint { font-size: 11px; }
+
+  .match-open .pitch { height: clamp(410px, 58svh, 510px); min-height: 0; justify-content: space-between; padding: 8px 5px; }
+  .match-open .pitch-markings { border: 2px solid rgb(255 255 255 / 92%); }
+  .match-open .pitch-halfway { top: 67%; height: 2px; background: rgb(255 255 255 / 95%); }
+  .match-open .pitch-circle { top: 67%; width: 72px; height: 72px; border-width: 2px; }
+  .match-open .pitch-box { width: 58%; height: 24%; border-width: 2px; }
+  .match-open .pitch-box-top { top: -2px; border-top: 0; }
+  .match-open .pitch-box-bottom, .match-open .pitch-goal-bottom { display: none; }
+  .match-open .pitch-goal { width: 70px; height: 12px; border-width: 2px; }
+  .match-open .pitch-goal-top { top: -2px; border-top: 0; }
+  .match-open .formation-row { min-height: 66px; flex: 0 0 auto; align-items: center; gap: 2px; }
+  .match-open .row-goalkeeper { min-height: 58px; }
+  .match-open .position-slot { width: min(24%, 100px); min-width: 0; gap: 3px; }
+  .match-open .slot-button { width: 100%; min-height: 62px; gap: 3px; padding: 4px 2px; border-radius: 9px; }
+  .match-open .shirt-number { width: 30px; height: 30px; font-size: 14px; }
+  .match-open .slot-player-name { display: block; width: 100%; max-width: none; overflow: visible; font-size: 11px; line-height: 1.1; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; }
+  .match-open .slot-position-label { font-size: 9px; }
+  .match-open .take-off-button { min-height: 31px; font-size: 10px; }
+}
+
+@media (max-width: 380px) {
+  .match-open .pitch { height: clamp(400px, 56svh, 470px); }
+  .match-open .formation-row { min-height: 62px; }
+  .match-open .row-goalkeeper { min-height: 54px; }
+  .match-open .position-slot { width: 24%; }
+  .match-open .slot-player-name { font-size: 10px; }
 }
