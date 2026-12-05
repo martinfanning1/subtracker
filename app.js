@@ -917,12 +917,11 @@ if (!client) {
   }
 
   function setAuthPanel(panelId) {
-    ["login-panel", "signup-panel", "forgot-panel"].forEach((id) => {
+    ["login-panel", "forgot-panel"].forEach((id) => {
       byId(id).hidden = id !== panelId;
     });
     byId("sign-in-password").value = "";
     byId("auth-message").textContent = "";
-    if (panelId === "signup-panel") byId("sign-up-email").value = byId("sign-in-email").value;
     if (panelId === "forgot-panel") byId("reset-email").value = byId("sign-in-email").value;
   }
 
@@ -934,26 +933,6 @@ if (!client) {
     message.textContent = "";
     const { error } = await client.auth.signInWithPassword({ email, password });
     if (error) throw error;
-  }
-
-  async function requestAccount(event) {
-    event.preventDefault();
-    const email = byId("sign-up-email").value.trim();
-    const password = byId("sign-up-password").value;
-    const confirmation = byId("sign-up-confirm").value;
-    if (password.length < 8) throw new Error("Choose a password with at least 8 characters.");
-    if (password !== confirmation) throw new Error("The passwords don’t match.");
-    const { data, error } = await client.auth.signUp({
-      email,
-      password,
-      options: { emailRedirectTo: authRedirectUrl() },
-    });
-    if (error) throw error;
-    if (data.session) {
-      byId("auth-message").textContent = "Account created. You’re signed in.";
-    } else {
-      byId("auth-message").textContent = "Account created. Check your email to confirm your address, then sign in with your password.";
-    }
   }
 
   async function requestPasswordReset(event) {
@@ -1048,7 +1027,6 @@ if (!client) {
   });
   byId("create-game-form").addEventListener("submit", (event) => { event.preventDefault(); action(() => handleCreateGame(event)); });
   byId("sign-in-form").addEventListener("submit", (event) => { event.preventDefault(); action(() => requestSignIn(event)); });
-  byId("sign-up-form").addEventListener("submit", (event) => { event.preventDefault(); action(() => requestAccount(event)); });
   byId("password-reset-request-form").addEventListener("submit", (event) => { event.preventDefault(); action(() => requestPasswordReset(event)); });
   byId("password-update-form").addEventListener("submit", (event) => { event.preventDefault(); action(() => updatePassword(event)); });
   byId("create-club-form").addEventListener("submit", (event) => { event.preventDefault(); action(() => handleCreateClub(event)); });
