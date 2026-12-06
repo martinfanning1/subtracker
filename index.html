@@ -196,7 +196,7 @@
               </article>
               <article class="panel guide-card">
                 <span class="guide-step">06</span><div class="eyebrow">TRACK THE GAME</div><h2>Check minutes &amp; match log</h2>
-                <p>Tap <strong>+ Goal</strong> under your team, choose an on-pitch scorer, and their current position is saved. Opposition goals add one automatically; use <strong>Undo last goal</strong> to correct the latest score entry. Player stats show pitch time, bench time, and time by position. The match log lists the 12 latest changes and goals, and all coaches see updates live.</p>
+                <p>Tap <strong>+ Goal</strong> under your team, choose an on-pitch scorer, and their current position is saved. Opposition goals add one automatically; use <strong>Undo last goal</strong> to correct the latest score entry. Player stats show pitch time, bench time, and time by position. Filter the match log by event type and use its page controls to browse the full history. Export a printable report with the score, player stats, goals, and full match timeline.</p>
               </article>
             </div>
             <div class="guide-footer-note"><strong>Good to know</strong><span>Paused games still reserve their players. Create a new game to start fresh—the club squad is shared. Deleting a game removes its history for every coach. If two coaches change the same player at once, the latest saved change may win.</span></div>
@@ -206,7 +206,7 @@
           <section id="game-view" class="view" hidden>
             <div class="page-heading game-page-heading">
               <div><button class="back-link" id="back-to-games" type="button">← All games</button><div class="eyebrow" id="game-eyebrow">MATCH DAY</div><h1 id="game-title">Game</h1><p class="page-subtitle" id="game-subtitle"></p></div>
-              <div class="game-header-actions"><button class="button button-secondary" id="manage-players-open" type="button">Players <span id="game-roster-count" class="button-count">0</span></button></div>
+              <div class="game-header-actions"><button class="button button-secondary" id="export-match-report" type="button">PDF report</button><button class="button button-secondary" id="export-match-csv" type="button">CSV</button><button class="button button-secondary" id="manage-players-open" type="button">Players <span id="game-roster-count" class="button-count">0</span></button></div>
             </div>
 
             <section class="match-card" id="match-card" aria-label="Match time and score">
@@ -289,6 +289,23 @@
               </section>
               <details class="panel log-panel">
                 <summary class="panel-heading"><div><div class="eyebrow">MATCH LOG</div><h2>Changes</h2></div><span class="heading-count" id="event-count">0</span></summary>
+                <div class="event-controls">
+                  <label class="event-filter-label" for="event-filter">Show
+                    <select id="event-filter">
+                      <option value="all">All events</option>
+                      <option value="goal">Goals</option>
+                      <option value="substitution">Substitutions</option>
+                      <option value="position">Position changes</option>
+                      <option value="formation">Formation changes</option>
+                      <option value="match">Match milestones</option>
+                    </select>
+                  </label>
+                  <nav class="event-pagination" id="event-pagination" aria-label="Match log pages" hidden>
+                    <button class="event-page-button" id="event-page-prev" type="button" aria-label="Previous events page">←</button>
+                    <span id="event-page-status" aria-live="polite">1 / 1</span>
+                    <button class="event-page-button" id="event-page-next" type="button" aria-label="Next events page">→</button>
+                  </nav>
+                </div>
                 <div class="event-list" id="event-list"></div>
               </details>
             </div>

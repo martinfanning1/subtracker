@@ -22,6 +22,10 @@ if (!client) {
     game: null,
     matchPlayers: [],
     events: [],
+    eventCount: 0,
+    eventPage: 1,
+    eventPageSize: 12,
+    eventFilter: "all",
     view: "games",
     selectedPlayerId: "",
     selectedSlotKey: "",
@@ -189,6 +193,9 @@ if (!client) {
     state.game = null;
     state.matchPlayers = [];
     state.events = [];
+    state.eventCount = 0;
+    state.eventPage = 1;
+    state.eventFilter = "all";
     state.selectedPlayerId = "";
     state.selectedSlotKey = "";
     await loadGame(gameId);
@@ -209,15 +216,49 @@ if (!client) {
 
   async function loadGame(gameId) {
     const game = await query(client.from("games").select("*").eq("id", gameId).single());
-    const [players, events] = await Promise.all([
+    const [players, eventPage] = await Promise.all([
       query(client.from("game_players").select("*, player:players(id,name,jersey_number,archived_at)").eq("game_id", gameId).order("created_at")),
-      query(client.from("game_events").select("*").eq("game_id", gameId).order("created_at", { ascending: false }).limit(12)),
+      fetchEventPage(gameId),
     ]);
     if (state.game && state.game.id !== gameId) return;
     state.game = game;
     state.matchPlayers = players;
-    state.events = events;
+    state.events = eventPage.events;
+    state.eventCount = eventPage.count;
     renderGame();
+  }
+
+  async function fetchEventPage(gameId) {
+    let request = client.from("game_events")
+      .select("*", { count: "exact" })
+      .eq("game_id", gameId)
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false });
+    if (state.eventFilter === "goal" || state.eventFilter === "substitution" || state.eventFilter === "position" || state.eventFilter === "formation") {
+      request = request.eq("kind", state.eventFilter);
+    } else if (state.eventFilter === "match") {
+      request = request.in("kind", ["kickoff", "half_time", "full_time"]);
+    }
+    const start = (state.eventPage - 1) * state.eventPageSize;
+    const { data, error, count } = await request.range(start, start + state.eventPageSize - 1);
+    if (error) throw error;
+    const total = count ?? 0;
+    const lastPage = Math.max(1, Math.ceil(total / state.eventPageSize));
+    if (state.eventPage > lastPage) {
+      state.eventPage = lastPage;
+      return fetchEventPage(gameId);
+    }
+    return { events: data, count: total };
+  }
+
+  async function loadEventPage() {
+    if (!state.game) return;
+    const gameId = state.game.id;
+    const page = await fetchEventPage(gameId);
+    if (state.game?.id !== gameId) return;
+    state.events = page.events;
+    state.eventCount = page.count;
+    renderEvents();
   }
 
   function currentElapsed(game = state.game) {
@@ -597,11 +638,252 @@ if (!client) {
   }
 
   function renderEvents() {
-    byId("event-count").textContent = state.events.length;
+    const pageCount = Math.max(1, Math.ceil(state.eventCount / state.eventPageSize));
+    byId("event-count").textContent = state.eventCount;
+    byId("event-filter").value = state.eventFilter;
+    byId("event-page-status").textContent = `${state.eventPage} / ${pageCount}`;
+    byId("event-page-prev").disabled = state.eventPage <= 1;
+    byId("event-page-next").disabled = state.eventPage >= pageCount;
+    byId("event-pagination").hidden = state.eventCount <= state.eventPageSize;
     byId("event-list").innerHTML = state.events.length ? state.events.map((event) => {
       const details = event.details || {};
       return `<div class="event-row"><span class="event-time">${formatClock(event.elapsed_seconds)}</span><div class="event-copy"><strong>${esc(eventLabel(event.kind, details))}</strong><span>${esc(eventDescription(event.kind, details))}</span></div></div>`;
-    }).join("") : '<p class="event-empty">Substitutions, lineup changes and goals will appear here.</p>';
+    }).join("") : `<p class="event-empty">${state.eventFilter === "all" ? "Substitutions, lineup changes and goals will appear here." : "No events match this filter."}</p>`;
+  }
+
+  async function loadMatchReportData() {
+    const game = state.game;
+    if (!game) throw new Error("Open a match before exporting its report.");
+
+    const events = [];
+    const pageSize = 500;
+    for (let start = 0; ; start += pageSize) {
+      const page = await query(
+        client.from("game_events")
+          .select("*")
+          .eq("game_id", game.id)
+          .order("created_at", { ascending: true })
+          .order("id", { ascending: true })
+          .range(start, start + pageSize - 1),
+      );
+      events.push(...page);
+      if (page.length < pageSize) break;
+    }
+
+    return { game, players: [...state.matchPlayers], events, elapsed: currentElapsed(game) };
+  }
+
+  async function exportMatchReport() {
+    const printWindow = window.open("", "_blank");
+    if (!printWindow) throw new Error("Allow pop-ups for Touchline to open the PDF report.");
+    printWindow.document.write("<!doctype html><title>Preparing match report</title><p>Preparing match report…</p>");
+
+    try {
+      const { game, players, events, elapsed } = await loadMatchReportData();
+      printWindow.addEventListener("load", () => printWindow.print(), { once: true });
+      printWindow.document.open();
+      printWindow.document.write(buildMatchReportHtml(game, players, events, elapsed));
+      printWindow.document.close();
+      printWindow.document.querySelector(".print-button").addEventListener("click", () => printWindow.print());
+      toast("Choose Save as PDF in the print dialog to download the report.");
+    } catch (error) {
+      printWindow.close();
+      throw error;
+    }
+  }
+
+  async function exportMatchCsv() {
+    const { game, players, events, elapsed } = await loadMatchReportData();
+    const clubName = state.club.name;
+    const kickoff = events.find((event) => event.kind === "kickoff");
+    const matchDate = kickoff?.created_at ? new Date(kickoff.created_at).toLocaleString() : "Not recorded";
+    const status = game.status === "ended" ? "Ended" : game.status === "live" ? "Live" : "Setup";
+    const scheduledSeconds = game.half_minutes * game.halves * 60;
+    const metadata = {
+      Match: game.name,
+      Club: clubName,
+      Opposition: "Opposition",
+      Status: status,
+      "Kick-off": matchDate,
+      Score: `${game.club_score ?? 0}–${game.opponent_score ?? 0}`,
+      "Match time (seconds)": Math.floor(elapsed),
+      "Scheduled time (seconds)": scheduledSeconds,
+      Formation: game.formation,
+    };
+    const headers = [
+      "Record type", "Match", "Club", "Opposition", "Status", "Kick-off", "Score",
+      "Match time (seconds)", "Scheduled time (seconds)", "Formation", "Player number",
+      "Player", "Player status", "Played seconds", "Bench seconds", "Position",
+      "Position seconds", "Event time (seconds)", "Event", "Details",
+    ];
+    const rows = [];
+    const addRow = (type, fields = {}) => rows.push({ "Record type": type, ...metadata, ...fields });
+    addRow("Match");
+
+    players.forEach((entry) => {
+      const playerStatus = game.status === "setup"
+        ? entry.is_starter ? "Starter" : "Substitute"
+        : game.status === "ended" && entry.status === "on"
+          ? "On pitch at full time"
+          : entry.status === "on" ? "On pitch" : entry.has_played ? "Subbed off" : "Unused";
+      addRow("Player", {
+        "Player number": entry.player?.jersey_number || "",
+        Player: entry.player?.name || "Player",
+        "Player status": playerStatus,
+        "Played seconds": Math.floor(playedSeconds(entry, elapsed)),
+        "Bench seconds": Math.floor(benchSeconds(entry, elapsed)),
+      });
+      Object.entries(elapsedByPosition(entry, elapsed))
+        .filter(([, seconds]) => seconds > 0)
+        .forEach(([position, seconds]) => addRow("Position time", {
+          "Player number": entry.player?.jersey_number || "",
+          Player: entry.player?.name || "Player",
+          Position: position,
+          "Position seconds": Math.floor(seconds),
+        }));
+    });
+
+    events.forEach((event) => {
+      const details = event.details || {};
+      addRow(event.kind === "goal" ? "Goal" : "Event", {
+        "Event time (seconds)": event.elapsed_seconds,
+        Event: eventLabel(event.kind, details),
+        Details: eventDescription(event.kind, details),
+      });
+    });
+
+    const csvCell = (value) => {
+      let text = String(value ?? "");
+      if (/^[\u0000-\u0020]*[=+\-@]/.test(text)) text = `'${text}`;
+      return `"${text.replaceAll('"', '""')}"`;
+    };
+    const csv = `\uFEFF${[headers, ...rows.map((row) => headers.map((header) => row[header] ?? ""))]
+      .map((row) => row.map(csvCell).join(","))
+      .join("\r\n")}`;
+    const file = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(file);
+    const link = document.createElement("a");
+    const slug = game.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "match";
+    link.href = url;
+    link.download = `touchline-${slug}-report-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast("CSV match report downloaded.");
+  }
+
+  function buildMatchReportHtml(game, players, events, elapsed) {
+    const clubName = state.club.name;
+    const goals = events.filter((event) => event.kind === "goal");
+    const kickoff = events.find((event) => event.kind === "kickoff");
+    const matchDate = kickoff?.created_at
+      ? new Date(kickoff.created_at).toLocaleString()
+      : "Not recorded";
+    const playerRows = [...players]
+      .sort((a, b) => playedSeconds(b, elapsed) - playedSeconds(a, elapsed) || (a.player?.name || "").localeCompare(b.player?.name || ""))
+      .map((entry) => {
+        const status = game.status === "setup"
+          ? entry.is_starter ? "Starter" : "Substitute"
+          : game.status === "ended" && entry.status === "on"
+            ? "On pitch at full time"
+            : entry.status === "on" ? "On pitch" : entry.has_played ? "Subbed off" : "Unused";
+        const positions = Object.entries(elapsedByPosition(entry, elapsed))
+          .filter(([, seconds]) => seconds > 0)
+          .sort((a, b) => b[1] - a[1])
+          .map(([position, seconds]) => `${esc(position)} ${formatClock(seconds)}`)
+          .join(" · ") || "—";
+        return `<tr><td>${esc(entry.player?.jersey_number || "–")}</td><th scope="row">${esc(entry.player?.name || "Player")}</th><td>${esc(status)}</td><td>${formatClock(playedSeconds(entry, elapsed))}</td><td>${formatClock(benchSeconds(entry, elapsed))}</td><td>${positions}</td></tr>`;
+      }).join("");
+    const goalRows = goals.map((event) => {
+      const details = event.details || {};
+      const team = details.team === "club" ? clubName : "Opposition";
+      const scorer = details.team === "club"
+        ? `${details.player_name || "Player"}${details.position ? ` · ${details.position}` : ""}`
+        : "—";
+      return `<tr><td>${formatClock(event.elapsed_seconds)}</td><th scope="row">${esc(team)}</th><td>${esc(scorer)}</td></tr>`;
+    }).join("");
+    const eventRows = events.map((event) => {
+      const details = event.details || {};
+      return `<tr><td>${formatClock(event.elapsed_seconds)}</td><th scope="row">${esc(eventLabel(event.kind, details))}</th><td>${esc(eventDescription(event.kind, details)) || "—"}</td></tr>`;
+    }).join("");
+    const status = game.status === "ended" ? "Ended" : game.status === "live" ? "Live" : "Setup";
+    const generatedAt = new Date().toLocaleString();
+    const clubScore = game.club_score ?? 0;
+    const opponentScore = game.opponent_score ?? 0;
+    const totalScheduled = game.half_minutes * game.halves * 60;
+
+    return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>${esc(game.name)} — Match report</title>
+  <style>
+    :root { color-scheme: light; font-family: Arial, Helvetica, sans-serif; color: #23332a; background: #f3f5f2; }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 32px 16px; }
+    main { max-width: 1000px; margin: 0 auto; padding: 34px; background: #fff; }
+    header { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; padding-bottom: 22px; border-bottom: 2px solid #e6ece4; }
+    .brand { margin: 0 0 8px; color: #4a7950; font-size: 12px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; }
+    h1 { margin: 0; font-size: clamp(26px, 5vw, 38px); line-height: 1.1; }
+    .subtitle { margin: 8px 0 0; color: #738078; }
+    .print-button { flex: 0 0 auto; padding: 11px 15px; border: 0; border-radius: 6px; background: #315d3b; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+    .score { display: flex; align-items: center; justify-content: center; gap: 16px; margin: 24px 0; padding: 21px; border-radius: 8px; background: #f2f7ef; }
+    .score span { color: #66746a; font-size: 15px; font-weight: 700; }
+    .score strong { color: #315d3b; font-size: 38px; font-variant-numeric: tabular-nums; }
+    .score b { color: #89938b; font-size: 24px; font-weight: 400; }
+    .facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 20px 0 30px; }
+    .fact { padding: 12px; border: 1px solid #e7ece5; border-radius: 6px; }
+    .fact span { display: block; margin-bottom: 5px; color: #829087; font-size: 10px; font-weight: 700; letter-spacing: .7px; text-transform: uppercase; }
+    .fact strong { font-size: 14px; }
+    section { margin-top: 30px; }
+    h2 { margin: 0 0 12px; font-size: 19px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { padding: 9px 8px; border-bottom: 1px solid #e9ede8; text-align: left; vertical-align: top; }
+    thead th { color: #718077; background: #f6f8f5; font-size: 10px; letter-spacing: .4px; text-transform: uppercase; }
+    tbody th { font-weight: 700; }
+    .empty { color: #758078; }
+    footer { margin-top: 32px; padding-top: 14px; border-top: 1px solid #e5eae3; color: #829087; font-size: 10px; }
+    @media (max-width: 650px) {
+      body { padding: 0; }
+      main { padding: 22px 14px; }
+      header { flex-direction: column; }
+      .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      section { overflow-x: auto; }
+      table { min-width: 620px; }
+    }
+    @page { size: A4; margin: 14mm; }
+    @media print {
+      :root { background: #fff; }
+      body { padding: 0; }
+      main { max-width: none; padding: 0; }
+      .print-button { display: none; }
+      .facts, .score, table, tr { break-inside: avoid; }
+      thead { display: table-header-group; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div><p class="brand">${esc(clubName)} · Match report</p><h1>${esc(game.name)}</h1><p class="subtitle">${esc(status)} · Generated ${esc(generatedAt)}</p></div>
+      <button class="print-button" type="button" onclick="window.print()">Print / save as PDF</button>
+    </header>
+    <div class="score" aria-label="Final score"><span>${esc(clubName)}</span><strong>${clubScore}</strong><b>–</b><strong>${opponentScore}</strong><span>Opposition</span></div>
+    <div class="facts">
+      <div class="fact"><span>Kick-off</span><strong>${esc(matchDate)}</strong></div>
+      <div class="fact"><span>Match time</span><strong>${formatClock(elapsed)}</strong></div>
+      <div class="fact"><span>Scheduled</span><strong>${formatClock(totalScheduled)} · ${game.half_minutes} min × ${game.halves} ${game.halves === 1 ? "half" : "halves"}</strong></div>
+      <div class="fact"><span>Formation</span><strong>${esc(game.formation.replaceAll("-", " — "))}</strong></div>
+    </div>
+    <section><h2>Player minutes</h2><table><thead><tr><th>No.</th><th>Player</th><th>Status</th><th>Played</th><th>Bench</th><th>Time by position</th></tr></thead><tbody>${playerRows || '<tr><td class="empty" colspan="6">No players were added to this match.</td></tr>'}</tbody></table></section>
+    <section><h2>Goals</h2><table><thead><tr><th>Time</th><th>Team</th><th>Scorer · position</th></tr></thead><tbody>${goalRows || '<tr><td class="empty" colspan="3">No goals recorded.</td></tr>'}</tbody></table></section>
+    <section><h2>Match timeline</h2><table><thead><tr><th>Time</th><th>Event</th><th>Details</th></tr></thead><tbody>${eventRows || '<tr><td class="empty" colspan="3">No match events recorded.</td></tr>'}</tbody></table></section>
+    <footer>Generated by Touchline · Times are shown as minutes:seconds.</footer>
+  </main>
+</body>
+</html>`;
   }
 
   function eventLabel(kind, details) {
@@ -875,6 +1157,9 @@ if (!client) {
       state.game = null;
       state.matchPlayers = [];
       state.events = [];
+      state.eventCount = 0;
+      state.eventPage = 1;
+      state.eventFilter = "all";
       setView("games");
     } else {
       await loadGames();
@@ -1174,6 +1459,8 @@ if (!client) {
     });
   });
   byId("end-game").addEventListener("click", () => action(endGame));
+  byId("export-match-report").addEventListener("click", () => action(exportMatchReport));
+  byId("export-match-csv").addEventListener("click", () => action(exportMatchCsv));
   byId("club-score-add").addEventListener("click", openGoalScorerDialog);
   byId("opponent-score-add").addEventListener("click", () => action(() => recordGoal("opponent")));
   byId("undo-goal").addEventListener("click", () => action(undoLatestGoal));
@@ -1182,6 +1469,22 @@ if (!client) {
     if (button) action(() => recordGoal("club", button.dataset.goalScorer));
   });
   byId("back-to-games").addEventListener("click", () => setView("games"));
+  byId("event-filter").addEventListener("change", () => {
+    state.eventFilter = byId("event-filter").value;
+    state.eventPage = 1;
+    action(loadEventPage);
+  });
+  byId("event-page-prev").addEventListener("click", () => {
+    if (state.eventPage <= 1) return;
+    state.eventPage -= 1;
+    action(loadEventPage);
+  });
+  byId("event-page-next").addEventListener("click", () => {
+    const pageCount = Math.ceil(state.eventCount / state.eventPageSize);
+    if (state.eventPage >= pageCount) return;
+    state.eventPage += 1;
+    action(loadEventPage);
+  });
   byId("apply-formation").addEventListener("click", () => action(applyFormation));
   byId("stats-table").closest("table").querySelector("thead").addEventListener("click", (event) => {
     const button = event.target.closest("[data-sort-stats]");
