@@ -82,6 +82,23 @@ create table if not exists public.game_events (
 
 alter table public.games add column if not exists club_score integer not null default 0 check (club_score >= 0);
 alter table public.games add column if not exists opponent_score integer not null default 0 check (opponent_score >= 0);
+do $$
+declare
+  constraint_row record;
+begin
+  for constraint_row in
+    select conname
+    from pg_constraint
+    where conrelid = 'public.games'::regclass
+      and contype = 'c'
+      and pg_get_constraintdef(oid) ~* 'elapsed_seconds'
+      and pg_get_constraintdef(oid) ~* 'half_minutes'
+      and pg_get_constraintdef(oid) ~* 'halves'
+  loop
+    execute format('alter table public.games drop constraint %I', constraint_row.conname);
+  end loop;
+end;
+$$;
 alter table public.games drop constraint if exists games_elapsed_seconds_check;
 alter table public.games add constraint games_elapsed_seconds_check check (elapsed_seconds >= 0);
 alter table public.game_events drop constraint if exists game_events_kind_check;

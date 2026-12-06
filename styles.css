@@ -241,15 +241,15 @@ h1 { margin: 7px 0 4px; font-size: 27px; line-height: 1.2; }
 .pitch-goal-top { top: -1px; border-top: 0; }
 .pitch-goal-bottom { bottom: -1px; border-bottom: 0; }
 .formation-row { position: relative; z-index: 1; display: flex; min-height: 52px; align-items: center; justify-content: space-around; gap: 5px; }
-.position-slot { position: relative; display: grid; min-width: 55px; justify-items: center; gap: 3px; }
+.position-slot { position: relative; display: grid; min-width: 64px; justify-items: center; gap: 3px; }
 .position-slot.slot-selected .slot-button { outline: 3px solid #f3bb64; outline-offset: 2px; }
 .position-slot.player-selected .slot-button { box-shadow: 0 0 0 3px #f3bb64; }
-.slot-button { display: grid; width: 54px; min-height: 43px; justify-items: center; align-content: center; gap: 2px; padding: 2px 3px; border: 0; border-radius: 7px; background: transparent; cursor: pointer; }
+.slot-button { display: grid; width: 68px; min-height: 56px; justify-items: center; align-content: center; gap: 3px; padding: 4px; border: 0; border-radius: 8px; background: transparent; cursor: pointer; }
 .slot-button.occupied { border: 1px solid rgb(255 255 255 / 75%); background: rgb(255 255 255 / 87%); box-shadow: 0 2px 6px rgb(35 63 42 / 9%); }
 .slot-button.occupied:hover { background: white; }
-.shirt-number { display: grid; width: 20px; height: 20px; place-items: center; border-radius: 6px 6px 4px 4px; background: var(--green); color: white; font-family: "Space Grotesk", sans-serif; font-size: 9px; font-weight: 700; }
-.slot-player-name { display: block; width: 100%; max-width: none; color: #334438; font-size: 8px; font-weight: 700; line-height: 1.1; overflow-wrap: anywhere; }
-.slot-position-label { color: #718074; font-size: 7px; font-weight: 700; letter-spacing: .4px; }
+.shirt-number { display: grid; width: 26px; height: 26px; place-items: center; border-radius: 7px 7px 5px 5px; background: var(--green); color: white; font-family: "Space Grotesk", sans-serif; font-size: 11px; font-weight: 700; }
+.slot-player-name { display: block; width: 100%; max-width: none; color: #334438; font-size: 9px; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
+.slot-position-label { color: #718074; font-size: 8px; font-weight: 700; letter-spacing: .4px; }
 .empty-position { color: #739172; font-size: 17px; line-height: 18px; }
 .pitch-empty { position: absolute; top: 50%; left: 50%; z-index: 2; width: min(230px, 75vw); transform: translate(-50%,-50%); color: #536f59; font-size: 12px; font-weight: 600; text-align: center; pointer-events: none; }
 .pitch-footnote { display: flex; align-items: center; gap: 6px; margin-top: 9px; color: #8d978f; font-size: 8px; }
@@ -341,8 +341,8 @@ tbody tr:last-child td { border-bottom: 0; }
   .topbar { padding-right: 23px; padding-left: 23px; }
   .game-layout { grid-template-columns: minmax(0, 1fr) 270px; }
   .pitch { min-height: 360px; padding-right: 10px; padding-left: 10px; }
-  .position-slot { min-width: 46px; }
-  .slot-button { width: 47px; }
+  .position-slot { min-width: 60px; }
+  .slot-button { width: 64px; }
 }
 
 @media (max-width: 820px) {
@@ -684,7 +684,13 @@ tbody tr:last-child td { border-bottom: 0; }
 .log-panel > summary::-webkit-details-marker { display: none; }
 .log-panel > summary::after { margin-left: auto; color: var(--green); content: "+"; font-size: 22px; line-height: 1; }
 .log-panel[open] > summary::after { content: "−"; }
-.log-panel .event-list { padding-top: 12px; }
+.event-controls { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 5px 0 8px; border-bottom: 1px solid #f0f2ef; }
+.event-filter-label { display: flex; align-items: center; gap: 7px; color: #89928b; font-size: 9px; font-weight: 600; }
+.event-filter-label select { min-height: 30px; padding: 0 8px; color: #536a56; font-size: 10px; }
+.event-pagination { display: flex; align-items: center; gap: 7px; color: #7d897f; font-size: 9px; font-variant-numeric: tabular-nums; }
+.event-page-button { display: grid; width: 30px; height: 30px; place-items: center; border: 1px solid #e2e8e1; border-radius: 6px; background: #fff; color: var(--green); cursor: pointer; }
+.event-page-button:disabled { opacity: .4; cursor: not-allowed; }
+.log-panel .event-list { padding-top: 8px; }
 
 @media (max-width: 620px) {
   .match-open .pitch-panel { padding: 20px 15px 17px; }
@@ -751,6 +757,11 @@ tbody tr:last-child td { border-bottom: 0; }
   .match-open .log-panel > summary { min-height: 50px; }
   .match-open .log-panel .panel-heading h2 { font-size: 21px; }
   .match-open .log-panel > summary::after { font-size: 26px; }
+  .match-open .event-controls { gap: 8px; padding: 9px 0; }
+  .match-open .event-filter-label { gap: 6px; font-size: 12px; }
+  .match-open .event-filter-label select { min-height: 42px; max-width: 58vw; padding: 0 8px; font-size: 12px; }
+  .match-open .event-pagination { gap: 5px; font-size: 12px; }
+  .match-open .event-page-button { width: 40px; height: 40px; font-size: 16px; }
 }
 
 @media (max-width: 380px) {
@@ -810,7 +821,7 @@ tbody tr:last-child td { border-bottom: 0; }
   .formation-panel-content .formation-controls { gap: 8px; }
   .formation-panel-content .interaction-hint { font-size: 11px; }
 
-  .match-open .pitch { height: clamp(410px, 58svh, 510px); min-height: 0; justify-content: space-between; padding: 8px 5px; }
+  .match-open .pitch { height: clamp(500px, 68svh, 620px); min-height: 0; justify-content: space-between; padding: 8px 5px; }
   .match-open .pitch-markings { border: 2px solid rgb(255 255 255 / 92%); }
   .match-open .pitch-halfway { top: 67%; height: 2px; background: rgb(255 255 255 / 95%); }
   .match-open .pitch-circle { top: 67%; width: 72px; height: 72px; border-width: 2px; }
@@ -819,19 +830,21 @@ tbody tr:last-child td { border-bottom: 0; }
   .match-open .pitch-box-bottom, .match-open .pitch-goal-bottom { display: none; }
   .match-open .pitch-goal { width: 70px; height: 12px; border-width: 2px; }
   .match-open .pitch-goal-top { top: -2px; border-top: 0; }
-  .match-open .formation-row { min-height: 66px; flex: 0 0 auto; align-items: center; gap: 2px; }
-  .match-open .row-goalkeeper { min-height: 58px; }
-  .match-open .position-slot { width: min(24%, 100px); min-width: 0; gap: 3px; }
-  .match-open .slot-button { width: 100%; min-height: 62px; gap: 3px; padding: 4px 2px; border-radius: 9px; }
-  .match-open .shirt-number { width: 30px; height: 30px; font-size: 14px; }
-  .match-open .slot-player-name { display: block; width: 100%; max-width: none; overflow: visible; font-size: 11px; line-height: 1.1; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; }
-  .match-open .slot-position-label { font-size: 9px; }
+  .match-open .formation-row { min-height: 88px; flex: 0 0 auto; align-items: center; gap: 2px; }
+  .match-open .row-goalkeeper { min-height: 78px; }
+  .match-open .position-slot { width: min(24%, 110px); min-width: 0; gap: 3px; }
+  .match-open .slot-button { width: 100%; min-height: 84px; gap: 4px; padding: 5px 3px; border-radius: 10px; }
+  .match-open .shirt-number { width: 38px; height: 38px; font-size: 17px; }
+  .match-open .slot-player-name { display: block; width: 100%; max-width: none; overflow: visible; font-size: 12px; line-height: 1.15; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; }
+  .match-open .slot-position-label { font-size: 10px; }
 }
 
 @media (max-width: 380px) {
-  .match-open .pitch { height: clamp(400px, 56svh, 470px); }
-  .match-open .formation-row { min-height: 62px; }
-  .match-open .row-goalkeeper { min-height: 54px; }
+  .match-open .pitch { height: clamp(490px, 66svh, 580px); }
+  .match-open .formation-row { min-height: 84px; }
+  .match-open .row-goalkeeper { min-height: 76px; }
   .match-open .position-slot { width: 24%; }
-  .match-open .slot-player-name { font-size: 10px; }
+  .match-open .slot-button { min-height: 80px; padding-right: 2px; padding-left: 2px; }
+  .match-open .shirt-number { width: 36px; height: 36px; font-size: 16px; }
+  .match-open .slot-player-name { font-size: 11px; }
 }
